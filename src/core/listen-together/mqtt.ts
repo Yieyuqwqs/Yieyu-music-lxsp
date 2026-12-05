@@ -66,7 +66,7 @@ export class MqttClient {
   private readonly options: MqttOptions
   private ws: WebSocket | null = null
   private rest = new Uint8Array(0)
-  private topics = new Set<string>()
+  private readonly topics = new Set<string>()
   private pingTimer: ReturnType<typeof setInterval> | null = null
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private closedByUser = false
@@ -74,7 +74,7 @@ export class MqttClient {
   private reconnectAttempt = 0
   private packetId = 0
   /** qos1 已发布但还没收到 PUBACK 的消息（丢了就靠 broker 重投） */
-  private inflight = new Map<number, string>()
+  private readonly inflight = new Map<number, string>()
 
   constructor(options: MqttOptions = {}) {
     this.options = options

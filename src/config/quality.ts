@@ -49,7 +49,7 @@ export const getQualityCandidates = (setting: QualitySetting, musicInfo: LX.Musi
   }
   const list: QualityLevel[] = []
   for (const quality of QUALITY_LEVELS.slice(startIndex)) {
-    if (qualitys && qualitys[quality]) {
+    if (qualitys?.[quality]) {
       if (sourceQualityList && !sourceQualityList.includes(quality)) continue
       list.push(quality)
     }

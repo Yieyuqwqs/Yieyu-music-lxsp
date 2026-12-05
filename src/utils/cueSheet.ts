@@ -49,7 +49,6 @@ export const parseCueText = (text: string): CueSheet[] => {
   const sheets: CueSheet[] = []
   let sheet: CueSheet | null = null
   let track: CueRawTrack | null = null
-  let index00: number | null = null
   let pendingTrackNo = 0
   // 标准 CUE 的专辑级 TITLE/PERFORMER/REM 写在 FILE 之前，先缓存，建块时带进去
   const albumInfo = { title: '', performer: '', genre: '', date: '' }
@@ -63,12 +62,11 @@ export const parseCueText = (text: string): CueSheet[] => {
     if (track.title === '') track.title = sheet != null && sheet.tracks.length === 0 && sheet.title !== '' ? sheet.title : ''
     sheet?.tracks.push(track)
     track = null
-    index00 = null
   }
 
   const finishSheet = () => {
     finishTrack()
-    if (sheet != null && sheet.tracks.length) sheets.push(sheet)
+    if (sheet?.tracks.length) sheets.push(sheet)
     sheet = null
   }
 
@@ -105,7 +103,6 @@ export const parseCueText = (text: string): CueSheet[] => {
         const time = parseCueTime(indexMatch[2])
         if (time < 0) break
         if (indexMatch[1] === '00') {
-          index00 = time
           track.pregap = time
         } else if (indexMatch[1] === '01') {
           track.start = time

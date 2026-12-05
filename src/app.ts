@@ -55,7 +55,7 @@ void Promise.all([getFontSize(), windowSizeTools.init()]).then(async([fontSize])
     if (!isInited) return
 
     // 顶层硬拦截：授权校验先于任何业务界面加载
-    void startForceUpdateGuard()
+    startForceUpdateGuard()
     await initLicense()
     startLicenseWatcher()
 

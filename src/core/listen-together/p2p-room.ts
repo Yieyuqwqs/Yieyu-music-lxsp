@@ -11,7 +11,7 @@ import { MqttClient, DEFAULT_BROKER } from './mqtt'
 import { directConnect, directSend, directStart, isDirectAvailable, startDirectPump } from '@/utils/nativeModules/p2p'
 import { anchorForPause, anchorForPlay, anchorForSeek, anchorForSetTrack, emptyClockSync, localPlayhead, mergePong, type ClockSync } from './playhead'
 import {
-  emptyPlayback, defaultSettings, type PlaybackMode, type RoomState, type ServerMessage, type TrackRef,
+  emptyPlayback, defaultSettings, type PlaybackMode, type RoomState, type TrackRef,
 } from './protocol'
 
 export type P2PRole = 'host' | 'guest'
@@ -103,7 +103,7 @@ export class P2PRoom {
           this.pingClock()
           this.mqtt.publish(topicOf(this.roomId), JSON.stringify({ type: 'SYNC_REQUEST', from: this.memberId }))
           if (!this.clockTimer) {
-            this.clockTimer = setInterval(() => this.pingClock(), 8_000)
+            this.clockTimer = setInterval(() => { this.pingClock() }, 8_000)
           }
           // 房主每 10 秒会广播一次；25 秒没收到就认为房间没了
           this.lastStateAt = Date.now()
@@ -119,7 +119,7 @@ export class P2PRoom {
         }
       },
       onClose: () => this.options.onDisconnected?.(),
-      onMessage: (topic, payload) => this.handleMessage(topic, payload),
+      onMessage: (topic, payload) => { this.handleMessage(topic, payload) },
       onError: (error) => this.options.onError?.(error.message),
     })
   }
@@ -127,14 +127,14 @@ export class P2PRoom {
   start(): void {
     this.mqtt.connect()
     // 备用通道：第二个 broker，并行发送（同一 topic），谁先到谁生效
-    if (this.enableDirect !== false && typeof this.options.onDirectChange === 'function') { /* 保持兼容 */ }
+    if (this.enableDirect && typeof this.options.onDirectChange === 'function') { /* 保持兼容 */ }
     const altUrl = (this.options as { altBrokerUrl?: string }).altBrokerUrl
     if (altUrl) {
       this.mqttAlt = new MqttClient({
         url: altUrl,
         clientId: `lx-alt-${this.roomId}-${this.memberId}`.slice(0, 60),
         onConnect: () => { this.mqttAlt?.subscribe(topicOf(this.roomId)) },
-        onMessage: (topic, payload) => this.handleMessage(topic, payload),
+        onMessage: (topic, payload) => { this.handleMessage(topic, payload) },
       })
       this.mqttAlt.connect()
     }
@@ -335,8 +335,7 @@ export class P2PRoom {
         else if (this.state.playbackMode === 'listLoop') next = total ? (current + 1) % total : -1
         else if (this.state.playbackMode === 'random') next = total > 1 ? (current + 1 + Math.floor(Math.random() * (total - 1))) % total : current
         const track = next >= 0 ? this.state.queue[next] : null
-        if (track) { this.state.currentIndex = next; this.state.playback = anchorForSetTrack(playback, serverNow, track.stableKey) }
-        else this.state.playback = anchorForPause(playback, serverNow)
+        if (track) { this.state.currentIndex = next; this.state.playback = anchorForSetTrack(playback, serverNow, track.stableKey) } else this.state.playback = anchorForPause(playback, serverNow)
         break
       }
       default:

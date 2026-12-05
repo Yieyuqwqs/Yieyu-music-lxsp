@@ -86,13 +86,13 @@ interface CallOptions {
 }
 
 const callApi = async(fetchImpl: FetchLike, url: string, options: CallOptions): Promise<{ status: number, body: Record<string, unknown> | null }> => {
-  const controller = (globalThis as { AbortController?: new () => { signal: unknown, abort: () => void } }).AbortController
-  const abort = controller ? new controller() : null
+  const AbortControllerImpl = (globalThis as { AbortController?: new () => { signal: unknown, abort: () => void } }).AbortController
+  const abort = AbortControllerImpl ? new AbortControllerImpl() : null
   const timeoutMs = options.timeoutMs ?? DEFAULT_LIMITS.timeoutMs
   let timer: ReturnType<typeof setTimeout> | null = null
   // 外部取消必须传导到这条请求上：以前只用 abort.signal，传进来的 options.signal 被丢掉了
   if (abort && options.signal?.addEventListener) {
-    options.signal.addEventListener('abort', () => abort.abort())
+    options.signal.addEventListener('abort', () => { abort.abort() })
   }
 
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -286,15 +286,15 @@ export const probeApiProfiles = async(options: {
         else if (pending === 0) resolve(null)
       }
       for (const path of ['/api/parse', '/url']) {
-        tryJsonPath(path).then(done, () => done(null))
+        tryJsonPath(path).then(done, () => { done(null) })
       }
     })
   }
 
   return settleByPriority([
-    { priority: PROFILE_PRIORITY['lx-source']!, run: probeLxSource },
-    { priority: PROFILE_PRIORITY['api-wwwweb']!, run: probeWwwweb },
-    { priority: PROFILE_PRIORITY['api-json']!, run: probeJson },
+    { priority: PROFILE_PRIORITY['lx-source'], run: probeLxSource },
+    { priority: PROFILE_PRIORITY['api-wwwweb'], run: probeWwwweb },
+    { priority: PROFILE_PRIORITY['api-json'], run: probeJson },
   ], graceMs)
 }
 
@@ -352,7 +352,7 @@ export class ApiProfileProvider implements SourceProvider {
       quality: canonical,
       requestedQuality: requested,
       downgraded: requested !== 'auto' && sortQualitiesDesc([canonical, requested])[0] === requested,
-      expiresAt: ext && typeof ext.expi === 'number' ? ext.expi as number : undefined,
+      expiresAt: ext && typeof ext.expi === 'number' ? ext.expi : undefined,
       detail: { format: /\.flac(\?|$)/i.test(directUrl) ? 'flac' : (/\.mp3(\?|$)/i.test(directUrl) ? 'mp3' : null) },
       via: { upstream, cache: 'upstream', coalesced: false },
     }
@@ -389,7 +389,7 @@ export class ApiProfileProvider implements SourceProvider {
     let status = 0
 
     if (this.isLxSource) {
-      const askUrl = (id: string) => callApi(
+      const askUrl = async(id: string) => callApi(
         this.fetchImpl,
         lxSourcePath(this.probe.baseUrl, `/url/${query.source}/${encodeURIComponent(id)}/${encodeURIComponent(quality)}`),
         { token: this.token, auth: 'header', authHeader: LX_SOURCE_AUTH_HEADER, timeoutMs, signal: ctx.signal },
@@ -447,7 +447,7 @@ export class ApiProfileProvider implements SourceProvider {
       quality: canonical,
       requestedQuality: requested,
       downgraded: requested !== 'auto' && sortQualitiesDesc([canonical, requested])[0] === requested,
-      expiresAt: ext && typeof ext.expi === 'number' ? ext.expi as number : undefined,
+      expiresAt: ext && typeof ext.expi === 'number' ? ext.expi : undefined,
       detail: { format: /\.flac(\?|$)/i.test(url) ? 'flac' : (/\.mp3(\?|$)/i.test(url) ? 'mp3' : null) },
       via: { upstream: `${this.probe.profile}:${quality}`, cache: 'upstream', coalesced: false },
     }

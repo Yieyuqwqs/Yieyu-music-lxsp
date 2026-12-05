@@ -211,10 +211,10 @@ export const resolveLyricPalette = (
   const surfaceRgb = hasBgPic
     ? { r: 18, g: 18, b: 21, a: 1 }
     : resolveSurfaceColor(
-        theme['c-main-background'] as string | undefined,
-        theme['c-content-background'] as string | undefined,
-        theme.isDark === true,
-      )
+      theme['c-main-background'] as string | undefined,
+      theme['c-content-background'] as string | undefined,
+      theme.isDark === true,
+    )
   const surface = toCss(surfaceRgb)
   const luminance = relativeLuminance(surfaceRgb)
   const isLight = contrastRatio(luminance, 0) >= contrastRatio(luminance, 1)

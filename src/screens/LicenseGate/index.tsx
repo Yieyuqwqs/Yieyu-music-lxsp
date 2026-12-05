@@ -32,7 +32,7 @@ const SpectrumBar = ({ index }: { index: number }) => {
       ]),
     )
     loop.start()
-    return () => loop.stop()
+    return () => { loop.stop() }
   }, [index, value])
 
   return (
@@ -51,9 +51,16 @@ const SpectrumBar = ({ index }: { index: number }) => {
 }
 
 /** 漂浮光斑 */
-const Aurora = ({ color, size, from, to, duration, delay }: {
-  color: string, size: number, from: { x: number, y: number }, to: { x: number, y: number }, duration: number, delay: number
-}) => {
+interface AuroraProps {
+  color: string
+  size: number
+  from: { x: number, y: number }
+  to: { x: number, y: number }
+  duration: number
+  delay: number
+}
+
+const Aurora = ({ color, size, from, to, duration, delay }: AuroraProps) => {
   const progress = useRef(new Animated.Value(0)).current
   useEffect(() => {
     const loop = Animated.loop(Animated.sequence([
@@ -61,7 +68,7 @@ const Aurora = ({ color, size, from, to, duration, delay }: {
       Animated.timing(progress, { toValue: 0, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
     ]))
     loop.start()
-    return () => loop.stop()
+    return () => { loop.stop() }
   }, [duration, delay, progress])
 
   return (
@@ -83,9 +90,6 @@ const Aurora = ({ color, size, from, to, duration, delay }: {
   )
 }
 
-const enterHome = async() => {
-  await navigations.pushHomeScreen()
-}
 
 export default memo(({ componentId }: { componentId: string }) => {
   const info = useLicenseInfo()
@@ -125,7 +129,7 @@ export default memo(({ componentId }: { componentId: string }) => {
       .catch((error: Error) => {
         Alert.alert('QQ 资料获取失败', error?.message ?? '网络异常，请稍后重试')
       })
-      .finally(() => setProfileBusy(false))
+      .finally(() => { setProfileBusy(false) })
   }, [qq])
 
   /** 生成申请码（用户发给管理员，管理员在管理端通过后才能真正绑定） */
@@ -283,7 +287,7 @@ export default memo(({ componentId }: { componentId: string }) => {
               <Text style={{ color: '#7ee787', fontSize: 17, fontWeight: '700', letterSpacing: 1.2, marginTop: 6 }}>
                 {info.boundQQ}（已绑定）
               </Text>
-            )
+              )
             : (
               <View style={{ backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 10, paddingHorizontal: 10, marginTop: 6 }}>
                 <Input
@@ -296,7 +300,7 @@ export default memo(({ componentId }: { componentId: string }) => {
                   style={{ color: '#e5e7eb', minHeight: 44, fontSize: 14 }}
                 />
               </View>
-            )}
+              )}
           <Text style={{ color: '#5a6270', fontSize: 11, marginTop: 6 }}>
             换手机后重新开通也要填同一个 QQ；被封禁的 QQ 换设备同样用不了。
           </Text>
@@ -326,18 +330,22 @@ export default memo(({ componentId }: { componentId: string }) => {
                           : null}
                       </View>
                     </View>
-                  )
+                    )
                   : null}
 
                 {profile
                   ? (
                     <>
-                      <TouchableOpacity onPress={() => setConfirmed(v => !v)} style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center' }}>
+                      <TouchableOpacity onPress={() => { setConfirmed(v => !v) }} style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center' }}>
                         <View style={{
-                          width: 18, height: 18, borderRadius: 4, borderWidth: 1,
+                          width: 18,
+                          height: 18,
+                          borderRadius: 4,
+                          borderWidth: 1,
                           borderColor: confirmed ? '#7ee787' : '#4b5563',
                           backgroundColor: confirmed ? 'rgba(126,231,135,0.25)' : 'transparent',
-                          alignItems: 'center', justifyContent: 'center',
+                          alignItems: 'center',
+                          justifyContent: 'center',
                         }}>
                           {confirmed ? <Text style={{ color: '#7ee787', fontSize: 12 }}>✓</Text> : null}
                         </View>
@@ -351,7 +359,7 @@ export default memo(({ componentId }: { componentId: string }) => {
                         <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>生成授权申请码（发给管理员）</Text>
                       </Button>
                     </>
-                  )
+                    )
                   : null}
 
                 {requestCode
@@ -360,10 +368,10 @@ export default memo(({ componentId }: { componentId: string }) => {
                       <Text selectable style={{ color: '#7ee0ff', fontSize: 11, lineHeight: 16 }}>{requestCode}</Text>
                       <Text style={{ color: '#5a6270', fontSize: 11, marginTop: 4 }}>点上面的码复制 · 管理员核验头像后点「通过」才算开通</Text>
                     </TouchableOpacity>
-                  )
+                    )
                   : null}
               </View>
-            )
+              )
             : null}
 
           <View style={{ marginTop: 18 }}>
@@ -380,11 +388,11 @@ export default memo(({ componentId }: { componentId: string }) => {
               <TouchableOpacity onPress={() => { void exec(refreshAuthorization) }} style={{ marginTop: 12, alignItems: 'center' }}>
                 <Text style={{ color: '#7c9cff', fontSize: 13 }}>{busy ? '刷新中…' : '管理员已开通？点这里刷新云端授权'}</Text>
               </TouchableOpacity>
-            )
+              )
             : null}
         </View>
 
-        <TouchableOpacity onPress={() => setShowImport(v => !v)} style={{ marginTop: 18, alignItems: 'center' }}>
+        <TouchableOpacity onPress={() => { setShowImport(v => !v) }} style={{ marginTop: 18, alignItems: 'center' }}>
           <Text style={{ color: '#8b93a1', fontSize: 12 }}>{showImport ? '收起' : '换手机 / 没网？用迁移码或离线授权串'}</Text>
         </TouchableOpacity>
 
@@ -415,7 +423,7 @@ export default memo(({ componentId }: { componentId: string }) => {
                 </Button>
               </View>
             </View>
-          )
+            )
           : null}
 
         <Text style={{ color: '#4b5563', fontSize: 11, lineHeight: 18, marginTop: 18, textAlign: 'center' }}>

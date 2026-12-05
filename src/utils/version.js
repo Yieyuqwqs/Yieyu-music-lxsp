@@ -50,11 +50,6 @@ const normalizeManifest = (data) => {
   }
 }
 
-const readManifest = async() => {
-  const text = await ghFetchRawText(manifestUrl, { timeoutMs: META_TIMEOUT })
-  return normalizeManifest(JSON.parse(text))
-}
-
 /* ------------------------------ Release ------------------------------ */
 
 const parseTagVersion = (tag) => String(tag || '').replace(/^v/i, '').trim()
@@ -111,6 +106,7 @@ export const getLatestRelease = async() => {
     return RELEASE_REPOS.indexOf(a.repo) - RELEASE_REPOS.indexOf(b.repo)
   })
   const release = releases[0]
+  // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
   releaseCache = { at: Date.now(), release }
   return release
 }
@@ -183,6 +179,7 @@ const downloadOnce = async(url, savePath, onDownload) => {
   try {
     await promise
   } finally {
+    // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
     downloadJobId = null
   }
 }

@@ -302,7 +302,7 @@ const SoundEffectPanel = () => {
               <View>
                 <SoundEffectEq31
                   gains={config.gains31}
-                  sampleRate={stats?.rate || 48000}
+                  sampleRate={stats?.rate ?? 48000}
                   onChange={gains => { updateSetting(eqGains31Setting(gains)) }}
                   onCommit={gains => { updateSetting(eqGains31Setting(gains)) }}
                 />
@@ -432,10 +432,10 @@ const SoundEffectPanel = () => {
         <Text size={11} color={theme['c-font-label']} style={styles.stats} numberOfLines={1} ellipsizeMode="tail">
           {stats
             ? [
-              stats.headTrackLoaded ? (stats.headTrackReady ? `HRTF 已就绪` : `HRTF 初始化中`) : `HRTF 不可用`,
-              stats.headset ? `耳机已连接` : `未接耳机`,
+                stats.headTrackLoaded ? (stats.headTrackReady ? 'HRTF 已就绪' : 'HRTF 初始化中') : 'HRTF 不可用',
+                stats.headset ? '耳机已连接' : '未接耳机',
               `偏航 ${Math.round(stats.headTrackYaw)}°`,
-            ].join(' · ')
+              ].join(' · ')
             : '—'}
         </Text>
         {stats && !stats.headTrackLoaded

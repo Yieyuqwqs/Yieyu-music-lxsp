@@ -152,7 +152,7 @@ const PanelContent = ({ onClose }: Omit<Props, 'visible'>) => {
                   autoCorrect={false}
                 />
               </>
-            )
+              )
             : null}
           <Button style={styles.btnPrimary} onPress={primary.onPress}>
             <Text color="#fff">{primary.label}</Text>
@@ -178,7 +178,7 @@ const PanelContent = ({ onClose }: Omit<Props, 'visible'>) => {
                 <Text style={styles.migrationCode}>{migration}</Text>
                 <Text style={styles.hint}>点上面的码复制。24 小时内有效，用一次即失效；新手机在授权页「换手机/没网」里粘贴即可。</Text>
               </TouchableOpacity>
-            )
+              )
             : null}
         </View>
 

@@ -3,7 +3,7 @@
  * 它只做「协议 ↔ 引擎内部类型」的翻译和字段校验，
  * 不做降档决策、不做换源 —— 那些统一在 resolver 里做一次。
  */
-import { LxspTransport } from './transport'
+import { type LxspTransport } from './transport'
 import { LxspError } from './errors'
 import { isDowngrade } from './quality'
 import { declaredCapabilities, declaredQualities } from './manifest'
@@ -78,7 +78,7 @@ export class RemoteProvider implements SourceProvider {
     return this.endpoints?.[key] ?? LXSP_PATHS[key]
   }
 
-  private call<T>(path: string, query: Record<string, string | number | boolean | null | undefined>, ctx: RequestContext = {}): Promise<T> {
+  private async call<T>(path: string, query: Record<string, string | number | boolean | null | undefined>, ctx: RequestContext = {}): Promise<T> {
     return this.transport.getJson<T>(path, query, {
       signal: ctx.signal,
       timeoutMs: ctx.timeoutMs ?? this.timeoutMs,
@@ -108,7 +108,7 @@ export class RemoteProvider implements SourceProvider {
       quality: quality as LX.Lxsp.Quality,
       requestedQuality: (data.requestedQuality ?? requested) as LX.Lxsp.Quality | 'auto',
       // 服务端说了算，但客户端仍要独立复核，防止服务端漏报
-      downgraded: data.downgraded === true || isDowngrade(requested, quality),
+      downgraded: data.downgraded || isDowngrade(requested, quality),
       expiresAt: data.expiresAt,
       streamUrl: isHttpUrl(data.streamUrl) ? data.streamUrl : undefined,
       detail: data.detail,
@@ -169,7 +169,7 @@ export class RemoteProvider implements SourceProvider {
       page: Number.isFinite(data.page) ? data.page : query.page,
       limit: Number.isFinite(data.limit) ? data.limit : query.limit,
       total: typeof data.total === 'number' ? data.total : null,
-      hasMore: data.hasMore === true,
+      hasMore: data.hasMore,
     }
   }
 

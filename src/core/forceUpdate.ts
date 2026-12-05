@@ -60,7 +60,7 @@ const fetchUpdateInfo = async(): Promise<{ info: UpdateInfo, url: string }> => {
       const res = await fetch(`${url}?t=${Date.now()}`, { headers: { 'User-Agent': 'Yieyu-music' } })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json() as UpdateInfo
-      if (!data || !data.minSupportedVersion) throw new Error('数据格式错误')
+      if (!data?.minSupportedVersion) throw new Error('数据格式错误')
       return { info: data, url }
     } catch (err) {
       lastErr = err as Error

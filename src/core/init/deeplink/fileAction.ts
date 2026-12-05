@@ -1,6 +1,6 @@
 import { readMetadata } from '@/utils/localMediaMetadata'
 import { handleImportList } from '@/screens/Home/Views/Setting/settings/Backup/actions'
-import { type FileType } from '@/utils/fs'
+import { type FsItem } from '@/utils/fs'
 import { confirmDialog } from '@/utils/tools'
 import playerState from '@/store/player/state'
 import { addTempPlayList } from '@/core/player/tempPlayList'
@@ -9,7 +9,7 @@ import { playNext } from '@/core/player/player'
 import { buildLocalMusicInfo, buildLocalMusicInfoByFilePath } from '@/screens/Home/Views/Mylist/MyList/listAction'
 
 
-export const handleFileLXMCAction = async(file: FileType) => {
+export const handleFileLXMCAction = async(file: FsItem) => {
   if (!(await confirmDialog({
     message: global.i18n.t('deep_link_file_lxmc_confirm_tip', { name: file.name }),
   }))) return
@@ -17,7 +17,7 @@ export const handleFileLXMCAction = async(file: FileType) => {
   handleImportList(file.path)
 }
 
-export const handleFileMusicAction = async(file: FileType) => {
+export const handleFileMusicAction = async(file: FsItem) => {
   const info = await readMetadata(file.path)
   const isPlaying = !!playerState.playMusicInfo.musicInfo
   const musicInfo = info ? buildLocalMusicInfo(file.path, info) : buildLocalMusicInfoByFilePath(file)

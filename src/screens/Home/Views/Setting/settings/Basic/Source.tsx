@@ -36,7 +36,7 @@ const toRows = (raw: string, fallbackKey: string): EndpointRow[] => {
     if (url) rows.push({ url, key: key || '' })
   }
   while (rows.length < 3) rows.push({ url: '', key: '' })
-  if (!rows[0]!.key && fallbackKey) rows[0]!.key = fallbackKey
+  if (!rows[0].key && fallbackKey) rows[0].key = fallbackKey
   return rows.slice(0, 3)
 }
 
@@ -69,7 +69,7 @@ export default memo(() => {
   const patchRow = useCallback((index: number, patch: Partial<EndpointRow>) => {
     setRows(prev => {
       const next = prev.map(row => ({ ...row }))
-      next[index] = { ...next[index]!, ...patch }
+      next[index] = { ...next[index], ...patch }
       return next
     })
   }, [])
@@ -118,7 +118,7 @@ export default memo(() => {
     <SubTitle title={t('setting_basic_source')}>
       <View style={styles.list}>
         <Text size={13} color={theme['c-500']}>
-          {`引擎：${status.inited ? '已就绪' : '未初始化'}　地址：${online}/${status.endpoints.length} 在线　可播放音源：${playable}`}
+          {`引擎：${status.inited ? '已就绪' : '未初始化'} 地址：${online}/${status.endpoints.length} 在线 可播放音源：${playable}`}
         </Text>
       </View>
 
@@ -129,7 +129,7 @@ export default memo(() => {
             <TextInput
               style={{ ...styles.input, color: theme['c-font'], borderColor: theme['c-350'] }}
               value={row.url}
-              onChangeText={value => patchRow(index, { url: value })}
+              onChangeText={value => { patchRow(index, { url: value }) }}
               placeholder={index === 0 ? 'https://c.wwwweb.top' : '可留空'}
               placeholderTextColor={theme['c-450']}
               autoCapitalize="none"
@@ -139,7 +139,7 @@ export default memo(() => {
             <TextInput
               style={{ ...styles.input, ...styles.keyInput, color: theme['c-font'], borderColor: theme['c-350'] }}
               value={row.key}
-              onChangeText={value => patchRow(index, { key: value })}
+              onChangeText={value => { patchRow(index, { key: value }) }}
               placeholder={index === 0 ? '这个地址的 API_KEY' : '留空则用主密钥'}
               placeholderTextColor={theme['c-450']}
               autoCapitalize="none"

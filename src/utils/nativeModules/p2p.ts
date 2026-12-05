@@ -53,6 +53,7 @@ export const directStart = async(timeoutMs = 2500): Promise<DirectAddress | null
     try {
       const mapped = await native.p2pStart(host, port, timeoutMs)
       if (mapped && !mapped.startsWith('ERR:')) {
+        // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
         preferredStunIndex = index
         const privateIp = (await native.p2pLocalIp?.()) ?? ''
         return { mapped, privateIp }
@@ -121,7 +122,7 @@ export const directStop = async(): Promise<void> => {
 export const startDirectPump = (handler: (text: string) => void): (() => void) => {
   if (!native?.p2pStartPump) return () => {}
   const subscription = DeviceEventEmitter.addListener('lxp2p:message', (text: string) => {
-    if (typeof text === string && text) handler(text)
+    if (typeof text === 'string' && text) handler(text)
   })
   void native.p2pStartPump().catch(() => {})
   return () => {

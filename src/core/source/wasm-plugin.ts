@@ -16,9 +16,9 @@
  */
 import { LxspError } from './errors'
 import { BUILTIN_PLUGINS } from './wasm-builtin'
-import { normalizeQuality, sortQualitiesDesc } from './quality'
+import { sortQualitiesDesc } from './quality'
 import type { FetchLike } from './transport'
-import type { LyricResult, ProviderMeta, RequestContext, SearchResultData, SourceProvider, TrackQuery, UrlQuery, UrlResult } from './types'
+import type { LyricResult, ProviderMeta, RequestContext, SearchResultData, SourceProvider, UrlQuery, UrlResult } from './types'
 
 export interface WasmBridge {
   load: (base64: string) => Promise<number>
@@ -44,41 +44,15 @@ const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 export const bytesToBase64 = (bytes: Uint8Array): string => {
   let out = ''
   for (let i = 0; i < bytes.length; i += 3) {
-    const b0 = bytes[i]!
-    const b1 = i + 1 < bytes.length ? bytes[i + 1]! : 0
-    const b2 = i + 2 < bytes.length ? bytes[i + 2]! : 0
+    const b0 = bytes[i]
+    const b1 = i + 1 < bytes.length ? bytes[i + 1] : 0
+    const b2 = i + 2 < bytes.length ? bytes[i + 2] : 0
     out += BASE64_CHARS[b0 >> 2]
     out += BASE64_CHARS[((b0 & 3) << 4) | (b1 >> 4)]
     out += i + 1 < bytes.length ? BASE64_CHARS[((b1 & 15) << 2) | (b2 >> 6)] : '='
     out += i + 2 < bytes.length ? BASE64_CHARS[b2 & 63] : '='
   }
   return out
-}
-
-const parsePayload = (text: string): Record<string, unknown> | null => {
-  const trimmed = String(text || '').trim()
-  if (!trimmed) return null
-  const start = trimmed.indexOf('{')
-  const end = trimmed.lastIndexOf('}')
-  if (start < 0 || end < start) return null
-  try {
-    const value = JSON.parse(trimmed.slice(start, end + 1))
-    return value && typeof value === 'object' ? value as Record<string, unknown> : null
-  } catch (error) {
-    return null
-  }
-}
-
-const mapCode = (code: unknown, message: string): LxspError => {
-  const text = typeof code === 'string' ? code : ''
-  if (text === 'unauthorized' || text === 'upstream_denied' || text === 'not_found' || text === 'quality_unavailable' ||
-    text === 'timeout' || text === 'rate_limited' || text === 'unsupported' || text === 'network' || text === 'upstream_error') {
-    return new LxspError(text, message || text)
-  }
-  if (/密钥|鉴权|unauthorized/i.test(message)) return new LxspError('unauthorized', message)
-  if (/版权|VIP|付费/i.test(message)) return new LxspError('upstream_denied', message)
-  if (/未找到|不存在/i.test(message)) return new LxspError('not_found', message)
-  return new LxspError('upstream_error', message || '插件返回错误')
 }
 
 export class WasmPluginProvider implements SourceProvider {
@@ -121,8 +95,8 @@ export class WasmPluginProvider implements SourceProvider {
     }
     if (!options.config.url) throw new LxspError('bad_request', '插件既没有 url 也没有 builtin')
     const response = await Promise.race([
-      options.fetchImpl(options.config.url!, { method: 'GET', headers: { Accept: 'application/wasm,*/*' } }),
-      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new LxspError('timeout', '插件下载超时')), timeoutMs)),
+      options.fetchImpl(options.config.url, { method: 'GET', headers: { Accept: 'application/wasm,*/*' } }),
+      new Promise<never>((_resolve, reject) => setTimeout(() => { reject(new LxspError('timeout', '插件下载超时')) }, timeoutMs)),
     ])
     const buffer = await readBytes(response)
     if (!buffer || buffer.length < 8) throw new LxspError('bad_response', '插件不是合法的 wasm（内容为空）')
@@ -144,7 +118,7 @@ export class WasmPluginProvider implements SourceProvider {
     const quality = query.quality ?? '320k'
     const text = await Promise.race([
       this.bridge.resolve(this.handle, query.source, query.id, quality),
-      new Promise<never>((_resolve, reject) => setTimeout(() => reject(new LxspError('timeout', '插件执行超时')), ctx.timeoutMs ?? 12000)),
+      new Promise<never>((_resolve, reject) => setTimeout(() => { reject(new LxspError('timeout', '插件执行超时')) }, ctx.timeoutMs ?? 12000)),
     ])
     const url = String(text || '').trim()
     if (!/^https?:\/\//i.test(url)) throw new LxspError('upstream_error', '插件没有返回直链')

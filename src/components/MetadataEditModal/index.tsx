@@ -52,7 +52,7 @@ export default forwardRef<MetadataEditType, MetadataEditProps>((props, ref) => {
         singer: _metadata.singer,
         albumName: _metadata.albumName,
         pic,
-        interval: formatPlayTime2(_metadata.interval),
+        interval: formatPlayTime2(Number(_metadata.interval)),
         lyric,
       }
       requestAnimationFrame(() => {

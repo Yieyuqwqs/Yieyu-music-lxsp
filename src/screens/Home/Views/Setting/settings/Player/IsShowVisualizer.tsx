@@ -23,7 +23,7 @@ export default memo(() => {
   const theme = useTheme()
   const value = useSettingValue('player.visualizer.enable')
   const isPro = useIsPro()
-  const enable = value !== false
+  const enable = value
   const setEnable = (value: boolean) => {
     updateSetting({ 'player.visualizer.enable': value })
   }

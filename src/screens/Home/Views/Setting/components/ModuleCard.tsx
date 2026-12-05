@@ -40,7 +40,7 @@ export default memo(({ module, onSelect }: Props) => {
             key={entry.id}
             style={styles.row}
             activeOpacity={0.55}
-            onPress={() => onSelect(entry.id)}
+            onPress={() => { onSelect(entry.id) }}
           >
             <View style={styles.rowIconBox}>
               <Icon name={entry.icon} color={theme['c-font']} size={14} />

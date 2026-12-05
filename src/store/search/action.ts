@@ -70,8 +70,8 @@ const actions = {
 }
 
 // M2：任何 action 执行完，把该域快照写进 C++ 真源（镜像期）
-const wrapped = Object.fromEntries(Object.entries(actions).map(([key, fn]) => [key, (...args: any[]) => {
-  const result = (fn as (...a: any[]) => any)(...args)
+const wrapped = Object.fromEntries(Object.entries(actions).map(([key, fn]) => [key, (...args: unknown[]) => {
+  const result = (fn as (...a: unknown[]) => any)(...args)
   sync()
   return result
 }])) as typeof actions

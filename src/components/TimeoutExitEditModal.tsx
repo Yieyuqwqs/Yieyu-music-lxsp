@@ -25,16 +25,25 @@ const formatTime = (time: number) => {
   const s = Math.trunc(time % 60).toString().padStart(2, '0')
   return `${hStr}${m}:${s}`
 }
+const EMPTY_EXIT_TIME_INFO = { time: 0, isPlayedStop: false, cancelText: '', confirmText: '', active: false }
+
+/**
+ * hooks 必须无条件调用，所以「模块拿不到」的兜底放进 hook 里：
+ * 拿不到就直接返回空态，渲染不抛异常，hook 调用顺序也不会变。
+ */
+const useTimeoutExitTimeInfoSafe = () => {
+  try {
+    return useTimeoutExitTimeInfo()
+  } catch (error) {
+    console.warn('useTimeoutExitTimeInfo unavailable', error)
+    return EMPTY_EXIT_TIME_INFO
+  }
+}
+
 const Status = () => {
   const theme = useTheme()
   const t = useI18n()
-  // 同样判空：模块拿不到时用空态，渲染不抛异常
-  let exitTimeInfo = { cancelText: '', confirmText: '', isPlayedStop: false, active: false }
-  try {
-    if (typeof useTimeoutExitTimeInfo === 'function') exitTimeInfo = useTimeoutExitTimeInfo()
-  } catch (error) {
-    console.warn('useTimeoutExitTimeInfo unavailable', error)
-  }
+  const exitTimeInfo = useTimeoutExitTimeInfoSafe()
   return (
     <View style={styles.tip}>
       {
@@ -43,7 +52,7 @@ const Status = () => {
             <Text>{t('timeout_exit_tip_off')}</Text>
           )
         : (
-            <Text>{t('timeout_exit_tip_on', { time: formatTime(exitTimeInfo.time) })}</Text>
+            <Text>{t('timeout_exit_tip_on', { time: formatTime(Number(exitTimeInfo.time)) })}</Text>
           )
       }
       {exitTimeInfo.isPlayedStop ? <Text color={theme['c-font-label']} size={13}>{t('timeout_exit_btn_wait_tip')}</Text> : null}
@@ -192,11 +201,11 @@ export default forwardRef<TimeoutExitEditModalType, TimeoutExitEditModalProps>((
 
   const handleCancel = () => {
     if (timeInfo.isPlayedStop) {
-      try { cancelTimeoutExit() } catch (error) { console.warn("cancelTimeoutExit failed", error) }
+      try { cancelTimeoutExit() } catch (error) { console.warn('cancelTimeoutExit failed', error) }
       return
     }
     if (!timeInfo.active) return
-    try { stopTimeoutExit() } catch (error) { console.warn("stopTimeoutExit failed", error) }
+    try { stopTimeoutExit() } catch (error) { console.warn('stopTimeoutExit failed', error) }
     toast(t('timeout_exit_tip_cancel'))
   }
   const handleConfirm = () => {

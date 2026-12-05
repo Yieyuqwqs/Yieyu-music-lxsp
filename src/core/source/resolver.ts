@@ -144,7 +144,7 @@ export class SourceResolver {
         fallback: input.fallback,
       }
       try {
-        const task = () => provider.resolveUrl(query, { trace: undefined, signal: input.signal })
+        const task = async() => provider.resolveUrl(query, { trace: undefined, signal: input.signal })
         // 有取消信号时不合并请求：把一次可取消的请求共享给别的调用方，等于让它们一起被取消
         const resolved = input.signal
           ? await task()
@@ -154,7 +154,7 @@ export class SourceResolver {
           ? { ...resolved, downgraded: true }
           : resolved
         attempts.push({ providerId: provider.meta.id, source: input.source, quality, ok: true, elapsedMs: Date.now() - startedAt })
-        this.hooks.onAttempt?.(attempts[attempts.length - 1]!)
+        this.hooks.onAttempt?.(attempts[attempts.length - 1])
         if (this.urlCacheTtlMs > 0 && !this.isUrlExpired(value)) {
           const ttl = this.ttlFor(value, this.urlCacheTtlMs)
           if (ttl > 0) this.urlCache.set(cacheKey, { value, providerId: provider.meta.id }, ttl)
@@ -206,7 +206,7 @@ export class SourceResolver {
     if (cached) {
       // 命中缓存也要报「真实来源」：以前一律报 providers[0]，主源挂了却显示主源成功
       const owner = this.registry.all().find(provider => provider.meta.id === cached.providerId)
-      return { value: cached.value, provider: owner?.meta ?? providers[0]!.meta, attempts, source: input.source }
+      return { value: cached.value, provider: owner?.meta ?? providers[0].meta, attempts, source: input.source }
     }
 
     const hedgeMs = Math.max(0, this.hedgeMs)
@@ -228,7 +228,7 @@ export class SourceResolver {
 
       const launch = (index: number) => {
         if (done || index >= providers.length) return
-        const provider = providers[index]!
+        const provider = providers[index]
         active += 1
         void this.attemptProvider(provider, input, cacheKey, attempts).then((value) => {
           active -= 1
@@ -239,7 +239,7 @@ export class SourceResolver {
           active -= 1
           lastError = error
           if (done) return
-          if (error.code === 'canceled') return finish(error)
+          if (error.code === 'canceled') { finish(error); return }
           // 失败立刻补位，不等 hedge 间隔
           if (nextIndex < providers.length) {
             launch(nextIndex++)
@@ -270,14 +270,14 @@ export class SourceResolver {
     if (!providers.length) throw noProviderError(query.source, 'lyric')
     const key = this.trackKey(query.source, query.id)
     const cached = this.lyricCache.get(key)
-    if (cached) return { value: cached, provider: providers[0]!.meta, attempts: [] }
+    if (cached) return { value: cached, provider: providers[0].meta, attempts: [] }
 
     const attempts: ResolveAttempt[] = []
     let lastError: LxspError | null = null
     for (const provider of providers) {
       const startedAt = Date.now()
       try {
-        const runLyric = () => provider.lyric(query, { signal })
+        const runLyric = async() => provider.lyric(query, { signal })
         const value = signal
           ? await runLyric()
           : await this.lyricFlight.run(`${provider.meta.id}|${key}`, runLyric)
@@ -308,14 +308,14 @@ export class SourceResolver {
     if (!providers.length) throw noProviderError(query.source, 'pic')
     const key = this.trackKey(query.source, query.id)
     const cached = this.picCache.get(key)
-    if (cached) return { value: cached, provider: providers[0]!.meta, attempts: [] }
+    if (cached) return { value: cached, provider: providers[0].meta, attempts: [] }
 
     const attempts: ResolveAttempt[] = []
     let lastError: LxspError | null = null
     for (const provider of providers) {
       const startedAt = Date.now()
       try {
-        const runPic = () => provider.pic(query, { signal })
+        const runPic = async() => provider.pic(query, { signal })
         const value = signal
           ? await runPic()
           : await this.picFlight.run(`${provider.meta.id}|${key}`, runPic)
@@ -351,7 +351,7 @@ export class SourceResolver {
       const startedAt = Date.now()
       const key = `${provider.meta.id}|${source}|${page}|${limit}|${text}`
       try {
-        const value = await this.searchFlight.run(key, () => provider.search({ text, page, limit }, {}))
+        const value = await this.searchFlight.run(key, async() => provider.search({ text, page, limit }, {}))
         attempts.push({ providerId: provider.meta.id, source, ok: true, elapsedMs: Date.now() - startedAt })
         this.registry.markHealthy(provider.meta.id)
         return { value, provider: provider.meta, attempts }

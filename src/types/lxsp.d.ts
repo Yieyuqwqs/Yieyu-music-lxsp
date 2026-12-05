@@ -30,19 +30,19 @@ declare namespace LX {
      * 不允许由 HTTP 状态码或文案去猜。
      */
     type ErrorCode =
-      | 'unsupported'          // 该能力/音源未实现
-      | 'not_found'            // 上游确认无此曲 / id 无效
-      | 'quality_unavailable'  // 该档音质不可得（可降档）
-      | 'upstream_denied'      // 版权/VIP/地区/风控拒绝（降档通常无效）
-      | 'upstream_error'       // 上游 5xx / 解析失败（可重试）
-      | 'rate_limited'         // 被限流（退避重试）
-      | 'unauthorized'         // 提供方鉴权失败（换源无效，需改配置）
-      | 'timeout'              // 超时（换镜像）
-      | 'network'              // 连接类错误（换镜像）
-      | 'bad_request'          // 客户端参数不合法
-      | 'bad_response'         // 响应不符合协议（不重试，换镜像）
-      | 'canceled'             // 客户端主动取消
-      | 'internal'             // 服务端内部错误（可重试一次）
+      | 'unsupported' // 该能力/音源未实现
+      | 'not_found' // 上游确认无此曲 / id 无效
+      | 'quality_unavailable' // 该档音质不可得（可降档）
+      | 'upstream_denied' // 版权/VIP/地区/风控拒绝（降档通常无效）
+      | 'upstream_error' // 上游 5xx / 解析失败（可重试）
+      | 'rate_limited' // 被限流（退避重试）
+      | 'unauthorized' // 提供方鉴权失败（换源无效，需改配置）
+      | 'timeout' // 超时（换镜像）
+      | 'network' // 连接类错误（换镜像）
+      | 'bad_request' // 客户端参数不合法
+      | 'bad_response' // 响应不符合协议（不重试，换镜像）
+      | 'canceled' // 客户端主动取消
+      | 'internal' // 服务端内部错误（可重试一次）
 
     /** 统一信封 */
     interface Envelope<T> {

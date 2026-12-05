@@ -34,7 +34,7 @@ const durationMatches = (candidate: MusicInfoLike, target: { durationMs?: number
 
 const normalize = (text: string | undefined | null): string => String(text ?? '')
   .toLowerCase()
-  .replace(/[\s'"，,、/&._\-（）()【】\[\]]/g, '')
+  .replace(/[\s'"，,、/&._\-（）()【】[\]]/g, '')
 
 /** 本机 MusicInfo → 稳定键（与房间一致的 `source:id`） */
 export const stableKeyOfMusicInfo = (info: MusicInfoLike | null | undefined): string => {
@@ -52,8 +52,8 @@ export const isSameSong = (candidate: MusicInfoLike, target: TrackRef): boolean 
   return (!nameEqual || !durationMatches(candidate, target))
     ? false
     : (targetSingers.length
-      ? targetSingers.some(singer => candidateSingers.some(item => item.includes(singer) || singer.includes(item)))
-      : true)
+        ? targetSingers.some(singer => candidateSingers.some(item => item.includes(singer) || singer.includes(item)))
+        : true)
 }
 
 /**
