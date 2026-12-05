@@ -19,8 +19,13 @@
 -->
 <network-security-config>
 
-    <!-- 默认：一切明文流量禁止 -->
-    <base-config cleartextTrafficPermitted="false">
+    <!--
+      默认：允许明文。
+      播放直链的音频 CDN 主机名是运行期从接口拿到的，静态白名单无法预知，
+      一律禁止会把所有 http 直链打死（Aurora-83 实测就是这个症状）。
+      防篡改改由「强更清单 RSA 验签」承担，见 src/core/updateSignature.ts。
+    -->
+    <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>

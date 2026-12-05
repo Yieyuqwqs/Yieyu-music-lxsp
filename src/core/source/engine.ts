@@ -448,7 +448,8 @@ export const parseEndpoints = (raw: string | undefined | null, fallbackToken?: s
     if (!entry) continue
     const [url, token] = entry.split('|').map(part => part.trim())
     if (!url || !/^https?:\/\//i.test(url)) continue
-    const resolvedToken = token !== '' ? token : (fallbackToken ?? null)
+    // token 缺省（端点只写了 url）或为空串时，都要回退到公共 token
+    const resolvedToken = (token !== undefined && token !== '') ? token : (fallbackToken ?? null)
     const dedupeKey = `${normalizeBaseUrl(url)}|${resolvedToken ?? ''}`
     if (seen.has(dedupeKey)) continue
     seen.add(dedupeKey)
