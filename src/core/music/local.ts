@@ -184,7 +184,7 @@ export const parseLyric = (lrc: string): LX.Music.LyricInfo => {
 }
 
 const getMusicFileLyric = async(filePath: string) => {
-  const lyric = (await readLyric(filePath).catch(() => null)) as string | null
+  const lyric = await readLyric(filePath).catch(() => null)
   if (!lyric) return null
   return parseLyric(lyric)
 }

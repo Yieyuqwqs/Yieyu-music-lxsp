@@ -35,14 +35,14 @@ export const temporaryDirectoryPath: string = Dirs.CacheDir
 export const externalStorageDirectoryPath: string = Dirs.SDCardDir
 export const privateStorageDirectoryPath: string = Dirs.DocumentDir
 
-export const getExternalStoragePaths = async(is_removable?: boolean): Promise<string[]> => _getExternalStoragePaths(is_removable) as Promise<string[]>
+export const getExternalStoragePaths = async(is_removable?: boolean): Promise<string[]> => _getExternalStoragePaths(is_removable)
 
 export const selectManagedFolder = async(isPersist: boolean = false): Promise<FsItem> => AndroidScoped.openDocumentTree(isPersist) as Promise<FsItem>
 export const selectFile = async(options: OpenDocumentOptions): Promise<FsItem> => AndroidScoped.openDocument(options) as Promise<FsItem>
 export const removeManagedFolder = async(path: string) => AndroidScoped.releasePersistableUriPermission(path)
-export const getManagedFolders = async(): Promise<string[]> => AndroidScoped.getPersistedUriPermissions() as Promise<string[]>
+export const getManagedFolders = async(): Promise<string[]> => AndroidScoped.getPersistedUriPermissions()
 
-export const getPersistedUriList = async(): Promise<string[]> => AndroidScoped.getPersistedUriPermissions() as Promise<string[]>
+export const getPersistedUriList = async(): Promise<string[]> => AndroidScoped.getPersistedUriPermissions()
 
 
 export const readDir = async(path: string): Promise<FsItem[]> => FileSystem.ls(path) as Promise<FsItem[]>
