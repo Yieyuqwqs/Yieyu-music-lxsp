@@ -23,13 +23,13 @@ export const clearListInfo: typeof searchMusicActions.clearListInfo = (source) =
  * 搜索统一入口：引擎在就查 LXSP（多源由服务端聚合），
  * 引擎不在就退回内置实现。返回的仍是旧 SearchResult 形状。
  */
-const searchBySource = (source: LX.Source, text: string, page: number, limit: number): Promise<SearchResult> => {
+const searchBySource = async(source: LX.Source, text: string, page: number, limit: number): Promise<SearchResult> => {
   // 只有「端点真的提供搜索」时才走引擎；API 模式 / 插件只给直链，没有搜索能力，
   // 这种情况必须回落到内置实现，否则界面会变成一片「到底啦」。
   if (sourceEngine.isInited && sourceEngine.hasSearchProvider(source)) {
     return sourceEngine.search(source, text, page, limit)
       .then(result => result as unknown as SearchResult)
-      .catch((error) => {
+      .catch(async(error) => {
         console.warn(`[search] 端点搜索失败，回落内置：${source} ${(error as Error).message}`)
         return fallbackSearch(source, text, page, limit)
       })
@@ -37,7 +37,7 @@ const searchBySource = (source: LX.Source, text: string, page: number, limit: nu
   return fallbackSearch(source, text, page, limit)
 }
 
-const fallbackSearch = (source: LX.Source, text: string, page: number, limit: number): Promise<SearchResult> => (
+const fallbackSearch = async(source: LX.Source, text: string, page: number, limit: number): Promise<SearchResult> => (
   (musicSdk[source]?.musicSearch?.search(text, page, limit) as Promise<SearchResult>) ??
   Promise.reject(new Error('source not found: ' + source))
 )
@@ -59,13 +59,14 @@ export const search = async(text: string, page: number, sourceId: Source): Promi
       }, (error: any) => {
         // 单个源失败不该毁掉整页结果；但"全部失败"必须说出来，不许装成"没有歌"
         failures.push(toAttemptFailure(source, error))
-        return {
+        const fallback: SearchResult = {
           allPage: 1,
           limit: 30,
           list: [],
           source,
           total: 0,
-        } as SearchResult
+        }
+        return fallback
       }))
     }
     return Promise.all(task).then((results: SearchResult[]) => {

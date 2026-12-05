@@ -35,22 +35,13 @@ export const toLegacyQuery = (info: Record<string, unknown>): { id: string, name
   duration: intervalToMs(info.interval),
 })
 
-type AnyRecord = Record<string, any>
-
-/** 内置模块历史返回形状不统一：有的直接给 Promise，有的给 {promise, cancelFn}，这里统一拆包 */
-const unwrap = async(value: unknown): Promise<any> => {
-  const boxed = value as { promise?: unknown } | null
-  const inner = boxed && typeof boxed === 'object' && 'promise' in boxed ? boxed.promise : value
-  return await inner
-}
-
 /** 毫秒 → mm:ss（LX 旧数据模型用字符串时长） */
 export const msToInterval = (ms: number | null | undefined): string => {
-  if (!ms || !Number.isFinite(ms) || ms <= 0) return "00:00"
+  if (!ms || !Number.isFinite(ms) || ms <= 0) return '00:00'
   const total = Math.round(ms / 1000)
   const minute = Math.floor(total / 60)
   const second = total % 60
-  return `${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}`
+  return `${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}`
 }
 
 /**
@@ -61,7 +52,7 @@ export const msToInterval = (ms: number | null | undefined): string => {
 export const toLegacyMusicItem = (
   source: LX.Source,
   track: LX.Lxsp.Track,
-  fallbackQualities: LX.Lxsp.Quality[] = ["128k"],
+  fallbackQualities: LX.Lxsp.Quality[] = ['128k'],
 ): Record<string, unknown> => {
   const qualityMap: Record<string, LX.Lxsp.QualityDetail> = { ...(track.qualities ?? {}) }
   if (!Object.keys(qualityMap).length) {
@@ -79,8 +70,8 @@ export const toLegacyMusicItem = (
     musicId: id,
     mid: id,
     name: track.name,
-    singer: track.singer || "",
-    albumName: track.album ?? "",
+    singer: track.singer || '',
+    albumName: track.album ?? '',
     interval: msToInterval(track.durationMs),
     img: track.coverUrl ?? null,
     source,

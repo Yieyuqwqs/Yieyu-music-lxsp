@@ -44,7 +44,7 @@ export default () => {
     lastCueNextAt = now
     try {
       // 运行时 require：player 已经依赖 playProgress 的事件，顶层 import 会成环
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/consistent-type-imports -- 运行时 require 用于打破 player ↔ playProgress 循环
       const player = require('@/core/player/player') as typeof import('@/core/player/player')
       void player.playNext(true)
     } catch (error) {
@@ -55,7 +55,8 @@ export default () => {
 
   const getCurrentTime = () => {
     let id = playerState.musicInfo.id
-    void getPosition().then(position => {
+    void getPosition().then((raw: unknown) => {
+      const position = Number(raw)
       if (!position || id != playerState.musicInfo.id) return
       try {
         const win = getCueWindow()
@@ -86,7 +87,7 @@ export default () => {
       setMaxplayTime(Math.max(0, win.end - win.start))
       return
     }
-    setMaxplayTime(await getDuration())
+    setMaxplayTime(Number(await getDuration()))
 
     if (playerState.playMusicInfo.musicInfo && 'source' in playerState.playMusicInfo.musicInfo && !playerState.playMusicInfo.musicInfo.interval) {
       // console.log(formatPlayTime2(playProgress.maxPlayTime))

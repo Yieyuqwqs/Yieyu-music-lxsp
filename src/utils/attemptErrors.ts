@@ -80,6 +80,6 @@ export const toAttemptFailure = (source: string, error: unknown): AttemptFailure
  * 多条才包装成 AllSourcesFailedError。
  */
 export const throwAttempts = (prefix: string, attempts: readonly AttemptFailure[], fallback?: unknown): never => {
-  if (attempts.length <= 1 && fallback) throw fallback
+  if (attempts.length <= 1 && fallback) throw fallback instanceof Error ? fallback : new Error(String(fallback))
   throw new AllSourcesFailedError(prefix, attempts)
 }

@@ -124,7 +124,7 @@ export const eqHeadroomSetting = (enable: boolean): Partial<LX.AppSetting> => ({
 export const eqConfigSetting = (config: SoundEffectConfig): Partial<LX.AppSetting> => Object.fromEntries([
   ['player.soundEffect.equalizer.enable', config.equalizer],
   ['player.soundEffect.equalizer.mode', config.eqMode === 10 ? 10 : 31],
-  ['player.soundEffect.equalizer.headroom', config.eqHeadroom !== false],
+  ['player.soundEffect.equalizer.headroom', config.eqHeadroom],
   ...frequencies.map((f, i) => [bandKey(f), finite(config.gains[i], 0, -15, 15)]),
   ...frequencies31.map((f, i) => [bandKey31(f), finite(config.gains31[i], 0, -15, 15)]),
 ]) as Partial<LX.AppSetting>
@@ -155,7 +155,7 @@ const VINYL_KEY = {
 
 /** 子开关：胆机 / 底噪 / 肉摇 / 高保真 4 倍过采样 */
 export const vinylToggleSetting = (name: keyof typeof VINYL_KEY, on: boolean): Partial<LX.AppSetting> =>
-  ({ [VINYL_KEY[name]]: on }) as Partial<LX.AppSetting>
+  ({ [VINYL_KEY[name]]: on })
 
 /** 三档预设：淡 / 香 / 醉（同时把三个子模块都打开） */
 export const vinylPresetSetting = (percent: number): Partial<LX.AppSetting> => ({
@@ -219,7 +219,7 @@ export const parseUserPresets = (text: string): UserSoundEffectPreset[] => {
         gains31: Array.isArray(item.config.gains31) && item.config.gains31.length == frequencies31.length
           ? item.config.gains31
           : frequencies31.map(() => 0),
-        eqHeadroom: item.config.eqHeadroom !== false,
+        eqHeadroom: item.config.eqHeadroom,
       },
     }))
   } catch { return [] }

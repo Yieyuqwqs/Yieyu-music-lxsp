@@ -76,25 +76,25 @@ export const parseManifest = (raw: unknown): LX.Lxsp.Manifest => {
     endpoints: isObject(raw.endpoints) ? normalizeEndpoints(raw.endpoints) : undefined,
     features: isObject(raw.features)
       ? {
-        streamProxy: raw.features.streamProxy === true,
-        crossSource: raw.features.crossSource === true,
-        multiSource: raw.features.multiSource === true,
-      }
+          streamProxy: raw.features.streamProxy === true,
+          crossSource: raw.features.crossSource === true,
+          multiSource: raw.features.multiSource === true,
+        }
       : undefined,
     limits: isObject(raw.limits)
       ? {
-        timeoutMs: asInt(raw.limits.timeoutMs),
-        maxPageSize: asInt(raw.limits.maxPageSize),
-        urlTtlS: asInt(raw.limits.urlTtlS),
-      }
+          timeoutMs: asInt(raw.limits.timeoutMs),
+          maxPageSize: asInt(raw.limits.maxPageSize),
+          urlTtlS: asInt(raw.limits.urlTtlS),
+        }
       : undefined,
     auth: isObject(raw.auth)
       ? {
-        required: raw.auth.required === true,
-        scheme: raw.auth.scheme === 'header' || raw.auth.scheme === 'query' ? raw.auth.scheme : 'bearer',
-        header: asString(raw.auth.header) || undefined,
-        query: asString(raw.auth.query) || undefined,
-      }
+          required: raw.auth.required === true,
+          scheme: raw.auth.scheme === 'header' || raw.auth.scheme === 'query' ? raw.auth.scheme : 'bearer',
+          header: asString(raw.auth.header) || undefined,
+          query: asString(raw.auth.query) || undefined,
+        }
       : undefined,
     meta: isObject(raw.meta) ? raw.meta : undefined,
   }

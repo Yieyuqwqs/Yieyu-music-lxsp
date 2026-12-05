@@ -118,4 +118,4 @@ export const getEngineStatus = (): SourceEngineStatus => {
 }
 
 /** 探测端点健康（设置页「测试连接」） */
-export const probeEndpoints = (): Promise<EndpointStatus[]> => sourceEngine.probe()
+export const probeEndpoints = async(): Promise<EndpointStatus[]> => sourceEngine.probe()

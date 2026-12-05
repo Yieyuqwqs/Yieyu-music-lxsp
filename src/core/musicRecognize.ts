@@ -61,7 +61,7 @@ export const recognizeSong = async(): Promise<RecognizeResult> => {
     body,
   })
   if (!res.ok) throw new Error(`识别失败（HTTP ${res.status}）`)
-  const data = await res.json() as any
+  const data = await res.json()
   const music = data?.metadata?.music?.[0]
   if (!music) throw new Error(global.i18n.t('recognize_no_result'))
   return {

@@ -247,15 +247,26 @@ export const authSuite = (t) => {
       headers: { 'Content-Type': 'application/json', 'X-Api-Key': 'IKM-WRONG-KEY-FOR-TEST' },
       body,
     }, 8000)
+    // 上游网关会换接口路径：这时回的是 {"code":404,"message":"接口不存在"}，
+    // 属于外部事实（接口迁移），既不能判红也不该判绿 —— 明确 SKIP 并写清原因。
+    let endpointMoved = false
+    let positiveVerified = false
+
     if (wrong.status !== 0) {
       console.log(`  错误密钥 → http=${wrong.status}`)
-      t.ok(wrong.status === 401 || wrong.status === 403, `错误密钥必须被拒（401/403），实际 ${wrong.status}`)
+      if (wrong.status === 404 && /接口不存在|not.?found/i.test(wrong.text)) {
+        endpointMoved = true
+        console.log(`  SKIP：${target} 已不存在（上游接口迁移），鉴权路径本轮无法验证`)
+      } else {
+        t.ok(wrong.status === 401 || wrong.status === 403, `错误密钥必须被拒（401/403），实际 ${wrong.status}`)
+        // 无论什么状态码，都绝不能把直链漏给错误密钥
+        t.ok(extractUrl(wrong.text) == null, '错误密钥的响应里不能出现直链')
+      }
     } else {
       console.log(`  SKIP：wwwweb 不可达（${wrong.error ?? 'network'}）`)
     }
 
-    let positiveVerified = false
-    if (wrong.status !== 0) {
+    if (wrong.status !== 0 && !endpointMoved) {
       const right = await fetchText(target, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Api-Key': WWW_KEY },

@@ -40,14 +40,14 @@ const message = String(ver.message || '').trim() || String(ver.desc || '')
  */
 const softRelease = process.env.SOFT_RELEASE === '1'
 
-const readLiveManifest = async () => {
+const readLiveManifest = async() => {
   const url = `https://raw.githubusercontent.com/${owner}/${repo}/main/update.json`
   const res = await fetch(url, { headers: { 'User-Agent': 'Yieyu-music-release' } })
   if (!res.ok) throw new Error('读取线上 update.json 失败：HTTP ' + res.status)
   return res.json()
 }
 
-const build = async () => {
+const build = async() => {
   let minSupportedVersion = version
   let minVersionCode = versionCode
   if (softRelease) {
@@ -74,7 +74,7 @@ const build = async () => {
   }
 }
 
-void build().catch(error => {
+build().catch(error => {
   process.stderr.write(String(error?.message ?? error) + '\n')
   process.exit(1)
 })

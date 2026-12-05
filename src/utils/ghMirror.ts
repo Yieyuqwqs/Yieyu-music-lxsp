@@ -93,12 +93,12 @@ export interface GhFetchOptions {
 export const ghFetchOnce = async(url: string, options: GhFetchOptions = {}): Promise<any> => {
   const { timeoutMs = DEFAULT_TIMEOUT, as = 'json', headers, validate } = options
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const timer = setTimeout(() => { controller.abort() }, timeoutMs)
   try {
     const res = await fetch(url, {
       headers: {
         'User-Agent': 'Yieyu-music',
-        ...(headers || {}),
+        ...(headers ?? {}),
       },
       signal: controller.signal,
     })
@@ -112,7 +112,7 @@ export const ghFetchOnce = async(url: string, options: GhFetchOptions = {}): Pro
 }
 
 // <T,> 的逗号见 core/license.ts 同名说明（TS+JSX 解析歧义）
-const firstResolved = <T,>(tasks: Array<Promise<T>>): Promise<T> => new Promise((resolve, reject) => {
+const firstResolved = async <T,>(tasks: Array<Promise<T>>): Promise<T> => new Promise((resolve, reject) => {
   if (tasks.length === 0) { reject(new Error('没有可用的地址')); return }
   let pending = tasks.length
   let lastError: any = new Error('没有可用的地址')
@@ -127,7 +127,7 @@ const firstResolved = <T,>(tasks: Array<Promise<T>>): Promise<T> => new Promise(
 /** 多候选并发赛跑：第一个合法结果即返回；全失败才抛错 */
 export const ghFetch = async(url: string, options: GhFetchOptions = {}): Promise<{ url: string, data: any }> => {
   const candidates = ghUrlCandidates(url)
-  const tasks = candidates.map(candidate => ghFetchOnce(candidate, options).then(data => ({ url: candidate, data })))
+  const tasks = candidates.map(async candidate => ghFetchOnce(candidate, options).then(data => ({ url: candidate, data })))
   try {
     return await firstResolved(tasks)
   } catch (error) {
@@ -164,12 +164,12 @@ export const ghFetchRawText = async(url: string, options: GhFetchOptions = {}): 
   const { data } = await ghFetch(url, {
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT,
     as: 'text',
-    headers: { Accept: 'application/vnd.github.raw', ...(options.headers || {}) },
+    headers: { Accept: 'application/vnd.github.raw', ...(options.headers ?? {}) },
   })
   let text = String(data ?? '')
   if (text.trimStart().startsWith('{') && text.includes('"content"')) {
     try {
-      const envelope = JSON.parse(text)
+      const envelope = JSON.parse(text) as { content?: unknown }
       if (envelope && typeof envelope.content === 'string') text = decodeBase64(envelope.content.replace(/\s/g, ''))
     } catch {}
   }

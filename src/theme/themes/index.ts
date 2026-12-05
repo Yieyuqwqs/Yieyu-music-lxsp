@@ -57,7 +57,7 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
       const generated = createThemeColors(customPrimary, themeColors['c-850'], theme.isDark)
       // 只覆盖主色相关的色值，避免把文字灰阶等颜色覆盖成黑色/错误颜色
       const primaryOnly: Record<string, string> = {}
-      for (const [key, value] of Object.entries(generated)) {
+      for (const [key, value] of Object.entries(generated as Record<string, unknown>)) {
         if (!key.startsWith('c-primary')) continue
         primaryOnly[key] = value as string
       }

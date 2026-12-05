@@ -52,7 +52,7 @@ export const readCueSheets = async(cuePath: string): Promise<CueSheet[]> => {
 
 const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path
 
-const resolveAudioPath = (dirPath: string, cuePath: string, sheet: CueSheet, entries: { name: string, path: string }[]): string | null => {
+const resolveAudioPath = (dirPath: string, cuePath: string, sheet: CueSheet, entries: Array<{ name: string, path: string }>): string | null => {
   const audioEntries = entries.filter(entry => AUDIO_EXTS.includes(extname(entry.name).toLowerCase()))
   const declared = sheet.file.trim()
   if (declared !== '') {
@@ -119,11 +119,11 @@ export const buildCueMusicInfos = (
 /** 扫目录里的 .cue，展开成虚拟曲目 */
 export const expandCueInFolder = async(dirPath: string): Promise<CueExpandResult> => {
   const result: CueExpandResult = { infos: [], covered: [], failed: [] }
-  let entries: { name: string, path: string }[] = []
+  let entries: Array<{ name: string, path: string }> = []
   try {
     const files = await readDir(dirPath)
     entries = files
-      .filter(file => file.isFile !== false)
+      .filter(file => file.isFile)
       .map(file => ({ name: file.name, path: file.path ?? `${dirPath}/${file.name}` }))
   } catch {
     return result
@@ -201,7 +201,7 @@ export const exportCueSheet = async(cuePath: string, options: CueExportOptions):
     return { files, errors: ['当前版本不含切片导出模块'] }
   }
   const dirPath = cuePath.replace(/[\\/][^\\/]+$/, '')
-  const entries: { name: string, path: string }[] = []
+  const entries: Array<{ name: string, path: string }> = []
   try {
     const dirFiles = await readDir(dirPath)
     for (const file of dirFiles) entries.push({ name: file.name, path: file.path ?? `${dirPath}/${file.name}` })
@@ -213,7 +213,7 @@ export const exportCueSheet = async(cuePath: string, options: CueExportOptions):
   await mkdir(albumDir).catch(() => {})
 
   let total = 0
-  const plans: { audioPath: string, album: string, tracks: CueTrackRange[] }[] = []
+  const plans: Array<{ audioPath: string, album: string, tracks: CueTrackRange[] }> = []
   for (const sheet of sheets) {
     const audioPath = resolveAudioPath(dirPath, cuePath, sheet, entries)
     if (audioPath == null) {

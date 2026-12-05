@@ -236,7 +236,6 @@ export const getOnlineOtherSourcePicByLocal = async(musicInfo: LX.Music.MusicInf
 }
 
 export const TRY_QUALITYS_LIST = ['master', 'atmos_plus', 'atmos', 'flac24bit', 'flac', '320k'] as const
-type TryQualityType = typeof TRY_QUALITYS_LIST[number]
 export const getPlayQuality = (settingQuality: LX.QualitySetting, musicInfo: LX.Music.MusicInfoOnline): LX.QualitySetting => {
   const candidates = getQualityCandidates(settingQuality, musicInfo)
   return candidates[0] ?? '128k'
@@ -282,7 +281,7 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
 
   let reqPromise
   try {
-    reqPromise = musicSdk[musicInfo.source].getMusicUrl(toOldMusicInfo(musicInfo), itemQuality as LX.Quality).promise
+    reqPromise = musicSdk[musicInfo.source].getMusicUrl(toOldMusicInfo(musicInfo), itemQuality!).promise
   } catch (err: any) {
     reqPromise = Promise.reject(err)
   }
@@ -295,7 +294,7 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
   }).catch((err: any) => {
     if (err.message == requestMsg.tooManyRequests) throw err
     // 记下这一路的真实原因再换下一个源，绝不 console.log 之后就扔掉
-    attempts.push(toAttemptFailure(musicInfo!.source, err))
+    attempts.push(toAttemptFailure(musicInfo.source, err))
     return getOnlineOtherSourceMusicUrl({ musicInfos, quality, onToggleSource, isRefresh, retryedSource, attempts })
   })
 }
@@ -389,7 +388,7 @@ export const getOnlineOtherSourcePicUrl = async({ musicInfos, onToggleSource, is
     return { musicInfo, url, isFromCache: false }
     // eslint-disable-next-line @typescript-eslint/promise-function-async
   }).catch((err: any) => {
-    attempts.push(toAttemptFailure(musicInfo!.source, err))
+    attempts.push(toAttemptFailure(musicInfo.source, err))
     return getOnlineOtherSourcePicUrl({ musicInfos, onToggleSource, isRefresh, retryedSource, attempts })
   })
 }
@@ -482,7 +481,7 @@ export const getOnlineOtherSourceLyricInfo = async({ musicInfos, onToggleSource,
     } : Promise.reject(new Error('歌词为空或没有时间轴'))
     // eslint-disable-next-line @typescript-eslint/promise-function-async
   }).catch((err: any) => {
-    attempts.push(toAttemptFailure(musicInfo!.source, err))
+    attempts.push(toAttemptFailure(musicInfo.source, err))
     return getOnlineOtherSourceLyricInfo({ musicInfos, onToggleSource, isRefresh, retryedSource, attempts })
   })
 }

@@ -38,8 +38,10 @@ export const primeClock = async(): Promise<void> => {
     baseJsMs = jsNow()
     // 记一下 epoch 基准，方便日志和 UI
     epochBase = Number(epoch) || Date.now()
+    // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
     ready = true
   } catch (error) {
+    // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
     ready = false
   }
 }

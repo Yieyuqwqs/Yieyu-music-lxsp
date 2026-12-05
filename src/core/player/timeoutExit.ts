@@ -15,6 +15,7 @@ const FADE_STEPS_PER_SEC = 4
 /** 同样懒加载：core/common 是模块枢纽，顶层 import 会把玩家侧拖进循环依赖 */
 const exitAppSafely = (reason: string) => {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires -- 只在需要时才加载 core/common，避免启动期循环依赖
     const common = require('@/core/common') as { exitApp?: (reason: string) => unknown }
     void common?.exitApp?.(reason)
   } catch (error) {
@@ -24,6 +25,7 @@ const exitAppSafely = (reason: string) => {
 
 const applyVolume = (volume: number) => {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires -- 音量作用是可选的，插件缺失时不能连带超时退出失效
     const player = require('@/plugins/player') as { setVolume?: (value: number) => unknown }
     void player?.setVolume?.(volume)
   } catch {}

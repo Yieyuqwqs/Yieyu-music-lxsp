@@ -6,7 +6,7 @@ import { BorderWidths } from '@/theme'
 import { useTheme } from '@/store/theme/hook'
 import { useActiveListId, useListFetching } from '@/store/list/hook'
 import listState from '@/store/list/state'
-import { createStyle } from '@/utils/tools'
+import { createStyle, confirmDialog, toast } from '@/utils/tools'
 import { getListPrevSelectId } from '@/utils/data'
 import { setActiveList } from '@/core/list'
 import Text from '@/components/common/Text'
@@ -15,7 +15,6 @@ import Loading from '@/components/common/Loading'
 import { useSettingValue } from '@/store/setting/hook'
 import { getListMusicSync } from '@/utils/listManage'
 import { addTasks } from '@/core/download'
-import { confirmDialog, toast } from '@/utils/tools'
 
 export interface ActiveListProps {
   onShowSearchBar: () => void
@@ -59,7 +58,7 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
 
   const handleDownloadAll = () => {
     const list = getListMusicSync(currentListId) ?? []
-    const onlineList = list.filter(item => item.source != 'local') as LX.Music.MusicInfoOnline[]
+    const onlineList = list.filter(item => item.source != 'local')
     if (!onlineList.length) {
       toast(global.i18n.t('download_all_empty_tip'))
       return

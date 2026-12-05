@@ -10,7 +10,7 @@ const MIN_BYTES = 512
 
 export const isPlayableMediaUrl = async(url: string): Promise<boolean> => {
   const controller = typeof AbortController === 'function' ? new AbortController() : null
-  const timer = controller ? setTimeout(() => controller.abort(), TIMEOUT_MS) : null
+  const timer = controller ? setTimeout(() => { controller.abort() }, TIMEOUT_MS) : null
   try {
     const response = await fetch(url, {
       headers: { Range: 'bytes=0-1023' },

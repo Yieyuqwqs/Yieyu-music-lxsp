@@ -71,14 +71,14 @@ const LrcLine = memo(({ line, lineNum, activeLine, startTime, endTime, palette, 
               palette={palette}
             />
           : <AnimatedColorText style={{
-              ...styles.lineText,
-              textAlign,
-              lineHeight,
-              fontWeight: isActive ? '700' : '400',
-              textShadowColor: palette.shadowColor,
-              textShadowOffset: palette.shadowOffset,
-              textShadowRadius: palette.shadowRadius,
-            }} textBreakStrategy="simple" color={colors[0]} opacity={colors[2]} size={size}>{line.text}</AnimatedColorText>
+            ...styles.lineText,
+            textAlign,
+            lineHeight,
+            fontWeight: isActive ? '700' : '400',
+            textShadowColor: palette.shadowColor,
+            textShadowOffset: palette.shadowOffset,
+            textShadowRadius: palette.shadowRadius,
+          }} textBreakStrategy="simple" color={colors[0]} opacity={colors[2]} size={size}>{line.text}</AnimatedColorText>
       }
       {
         line.extendedLyrics.map((lrc, index) => {

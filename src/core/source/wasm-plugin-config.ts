@@ -42,7 +42,7 @@ export const normalizeWasmPluginConfig = (raw: unknown): WasmPluginConfig | null
     source: source as WasmPluginConfig['source'],
     url: url || undefined,
     builtin: builtin || undefined,
-    qualities: qualities && qualities.length ? qualities : undefined,
+    qualities: qualities?.length ? qualities : undefined,
   }
 }
 

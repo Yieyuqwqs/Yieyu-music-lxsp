@@ -41,7 +41,7 @@ export const generateDailyRecommend = async(): Promise<number> => {
   }
   if (!songs.length) throw new Error('no music')
 
-  const list = shuffle(songs).slice(0, MAX_SONGS)
+  const list: LX.Music.MusicInfoOnline[] = shuffle(songs).slice(0, MAX_SONGS)
   const name = getDateName()
   let target = listState.allList.find(item => item.id != LIST_IDS.DEFAULT && item.id != LIST_IDS.LOVE && item.name == name)
   if (!target) {
@@ -53,6 +53,6 @@ export const generateDailyRecommend = async(): Promise<number> => {
   // 清空旧内容后写入
   const oldMusics = await getListMusics(target.id).catch(() => [])
   if (oldMusics.length) await removeListMusics(target.id, oldMusics.map(item => item.id))
-  await addListMusics(target.id, list, 'bottom')
+  await addListMusics(String(target.id), list, 'bottom')
   return list.length
 }

@@ -13,31 +13,45 @@ export type {
   FileType,
 } from 'react-native-file-system'
 
+// react-native-file-system 的 package.json 指向 lib/typescript/...，但包里没带 lib/，
+// 于是整个模块被推断成 any，下游全在吃 no-unsafe-argument。这里按原生实现补一份类型。
+export interface FsItem {
+  name: string
+  path: string
+  isDirectory: boolean
+  isFile: boolean
+  lastModified: number
+  canRead: boolean
+  data: string
+  mimeType: string
+  size: number
+}
+
 // export const externalDirectoryPath = RNFS.ExternalDirectoryPath
 
 export const extname = (name: string) => name.lastIndexOf('.') > 0 ? name.substring(name.lastIndexOf('.') + 1) : ''
 
-export const temporaryDirectoryPath = Dirs.CacheDir
-export const externalStorageDirectoryPath = Dirs.SDCardDir
-export const privateStorageDirectoryPath = Dirs.DocumentDir
+export const temporaryDirectoryPath: string = Dirs.CacheDir
+export const externalStorageDirectoryPath: string = Dirs.SDCardDir
+export const privateStorageDirectoryPath: string = Dirs.DocumentDir
 
-export const getExternalStoragePaths = async(is_removable?: boolean) => _getExternalStoragePaths(is_removable)
+export const getExternalStoragePaths = async(is_removable?: boolean): Promise<string[]> => _getExternalStoragePaths(is_removable)
 
-export const selectManagedFolder = async(isPersist: boolean = false) => AndroidScoped.openDocumentTree(isPersist)
-export const selectFile = async(options: OpenDocumentOptions) => AndroidScoped.openDocument(options)
+export const selectManagedFolder = async(isPersist: boolean = false): Promise<FsItem> => AndroidScoped.openDocumentTree(isPersist) as Promise<FsItem>
+export const selectFile = async(options: OpenDocumentOptions): Promise<FsItem> => AndroidScoped.openDocument(options) as Promise<FsItem>
 export const removeManagedFolder = async(path: string) => AndroidScoped.releasePersistableUriPermission(path)
-export const getManagedFolders = async() => AndroidScoped.getPersistedUriPermissions()
+export const getManagedFolders = async(): Promise<string[]> => AndroidScoped.getPersistedUriPermissions()
 
-export const getPersistedUriList = async() => AndroidScoped.getPersistedUriPermissions()
+export const getPersistedUriList = async(): Promise<string[]> => AndroidScoped.getPersistedUriPermissions()
 
 
-export const readDir = async(path: string) => FileSystem.ls(path)
+export const readDir = async(path: string): Promise<FsItem[]> => FileSystem.ls(path) as Promise<FsItem[]>
 
 export const unlink = async(path: string) => FileSystem.unlink(path)
 
 export const mkdir = async(path: string) => FileSystem.mkdir(path)
 
-export const stat = async(path: string) => FileSystem.stat(path)
+export const stat = async(path: string): Promise<FsItem> => FileSystem.stat(path) as Promise<FsItem>
 export const hash = async(path: string, algorithm: HashAlgorithm) => FileSystem.hash(path, algorithm)
 
 export const readFile = async(path: string, encoding?: Encoding) => FileSystem.readFile(path, encoding)

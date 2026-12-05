@@ -10,15 +10,15 @@ const COMPONENT_ID = 'YieyuAdmin'
 class Boundary extends Component<{ children: ReactNode }, { error: string }> {
   state = { error: '' }
 
-  static getDerivedStateFromError (error: Error) {
+  static getDerivedStateFromError(error: Error) {
     return { error: String(error?.message ?? error) }
   }
 
-  componentDidCatch (error: Error) {
+  componentDidCatch(error: Error) {
     console.error('[YieyuAdmin] render error', error)
   }
 
-  render () {
+  render() {
     if (this.state.error) {
       return (
         <View style={{ flex: 1, backgroundColor: '#14161a', padding: 24 }}>

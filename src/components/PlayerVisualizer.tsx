@@ -45,7 +45,7 @@ export default memo(() => {
   const theme = useTheme()
   const isPlay = useIsPlay()
   const visualizerEnable = useSettingValue('player.visualizer.enable')
-  const enable = visualizerEnable !== false
+  const enable = visualizerEnable
   const powerSaveMode = useSettingValue('common.powerSaveMode')
   const [size, setSize] = useState({ width: 0, height: 0 })
 
