@@ -3,6 +3,7 @@ import guardActions from '@/store/guard/action'
 import guardState from '@/store/guard/state'
 import { UPDATE_DOWNLOAD_URL, UPDATE_GUARD_URLS, UPDATE_RETRY_INTERVAL } from '@/config/updateGuard'
 import { compareVersion, normalizeVersionCode } from '@/utils/versionCompare'
+import { verifyUpdateManifest } from './updateSignature'
 import { appendFile, externalStorageDirectoryPath, privateStorageDirectoryPath } from '@/utils/fs'
 
 export interface UpdateInfo {
@@ -13,6 +14,8 @@ export interface UpdateInfo {
   minVersionCode?: number
   downloadUrl?: string
   message?: string
+  /** RSA-2048 签名（hex）——由私钥签发，客户端用内置公钥验签 */
+  signature?: string
 }
 
 const utilsBridge = NativeModules.UtilsModule as {
@@ -61,6 +64,8 @@ const fetchUpdateInfo = async(): Promise<{ info: UpdateInfo, url: string }> => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json() as UpdateInfo
       if (!data?.minSupportedVersion) throw new Error('数据格式错误')
+      // 验签不过 = 这份清单不可信，直接换下一个源（绝不降级接受）
+      if (!verifyUpdateManifest(data, data.signature)) throw new Error('清单验签失败')
       return { info: data, url }
     } catch (err) {
       lastErr = err as Error

@@ -3,9 +3,9 @@ import {
   Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { getSecret, setSecret } from '@/utils/nativeModules/secureStore'
+import { getSecret, setSecret, removeSecret } from '@/utils/nativeModules/secureStore'
 
-import { sha256 } from '@/utils/sha256'
+import { verifyAdminToken, authErrorText } from './adminAuth'
 import { rsaSign, rsaVerify } from '@/utils/rsa'
 import authzNative from '@/utils/nativeModules/authz'
 import {
@@ -24,6 +24,9 @@ const WHITELIST_FILE = AUTHZ_WHITELIST_FILE
 const BLACKLIST_FILE = AUTHZ_BLACKLIST_FILE
 const TOKEN_STORE_KEY = 'yieyu.admin.token'
 const SESSION_STORE_KEY = 'yieyu.admin.session'
+const VERIFIED_AT_KEY = 'yieyu.admin.verifiedAt'
+/** 校验必须在线的宽限期：超过这个时长且连不上 GitHub，就要求重新校验 */
+const OFFLINE_GRACE = 7 * 24 * 3600 * 1000
 
 const withTimeout = async <T,>(promise: Promise<T>, ms: number): Promise<T> => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { reject(new Error('网络超时')) }, ms)
@@ -43,27 +46,6 @@ const ghFetch = async(token: string, path: string, init?: RequestInit) => withTi
   },
 }), 12000)
 
-// 管理员口令的 sha256（源码里看不到明文）
-// 当前口令：ts1cf5@.  （结尾有一个点）
-const ADMIN_PASSWORD_HASH = '848cf308f3e9144dac507c141686ccc3adedaceb734390875bdac67057e9d94c'
-const LEGACY_PASSWORD_HASHES = [
-  'ee005e159819254a99c2b1587aae9c5405a34b5312879c639f0a44fba1327344',
-]
-
-const normalizePassword = (raw: string) => String(raw ?? '')
-  .replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-  .replace(/\s+/g, '')
-  .replace(/[\u200B-\u200D\uFEFF]/g, '')
-  .replace(/[\u3002\uFF61]/g, '.')
-  .trim()
-
-const checkPassword = (raw: string): { ok: boolean, hash: string } => {
-  const normalized = normalizePassword(raw)
-  if (!normalized) return { ok: false, hash: '' }
-  const allowed = [ADMIN_PASSWORD_HASH, ...LEGACY_PASSWORD_HASHES]
-  if (allowed.includes(sha256(normalized))) return { ok: true, hash: sha256(normalized) }
-  return { ok: false, hash: sha256(normalized) }
-}
 
 const VALIDITY_OPTIONS = [
   { label: '1 天', days: 1 },
@@ -88,9 +70,10 @@ const maskKey = (key: string) => key.slice(0, 10) + '…' + key.slice(-4)
 const AdminApp = memo(() => {
   const [booted, setBooted] = useState(false)
   const [unlocked, setUnlocked] = useState(false)
-  const [password, setPassword] = useState('')
   const [showPwd, setShowPwd] = useState(false)
   const [loginError, setLoginError] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authNotice, setAuthNotice] = useState('')
 
   const [deviceCode, setDeviceCode] = useState('')
   const [days, setDays] = useState(30)
@@ -120,13 +103,32 @@ const AdminApp = memo(() => {
         // 老版本把 Token 明文存在 AsyncStorage：升级后立刻抹掉，别留一份明文在原地
         const legacy: string | null = await AsyncStorage.getItem(TOKEN_STORE_KEY).catch(() => null)
         if (legacy) await AsyncStorage.removeItem(TOKEN_STORE_KEY).catch(() => {})
-        const [session, savedToken] = await Promise.all([
+        const [session, savedToken, verifiedAtRaw] = await Promise.all([
           AsyncStorage.getItem(SESSION_STORE_KEY),
           getSecret(TOKEN_STORE_KEY),
+          AsyncStorage.getItem(VERIFIED_AT_KEY),
         ])
+        if (!alive || !savedToken) return
+        setToken(savedToken)
+        setTokenSaved(true)
+        // 服务端校验：能不能进由 GitHub 的权限判定说了算
+        const result = await verifyAdminToken(savedToken)
         if (!alive) return
-        if (savedToken) { setToken(savedToken); setTokenSaved(true) }
-        if (session === '1') setUnlocked(true)
+        if (result.ok) {
+          setUnlocked(true)
+          void AsyncStorage.setItem(SESSION_STORE_KEY, '1')
+          void AsyncStorage.setItem(VERIFIED_AT_KEY, String(Date.now()))
+          return
+        }
+        const verifiedAt = Number(verifiedAtRaw) || 0
+        const graceOk = session === '1' && verifiedAt > 0 && Date.now() - verifiedAt < OFFLINE_GRACE
+        if (result.reason === 'network' && graceOk) {
+          // 断网时允许进入，但写操作本来就会在 GitHub 侧失败
+          setUnlocked(true)
+          setAuthNotice('离线：本次没能和 GitHub 复验，写操作会失败')
+          return
+        }
+        setLoginError(authErrorText(result))
       } catch {
         // 读不到就回退到登录页
       } finally {
@@ -136,22 +138,28 @@ const AdminApp = memo(() => {
     return () => { alive = false }
   }, [])
 
-  const handleLogin = useCallback(() => {
-    const result = checkPassword(password)
-    if (result.ok) {
+  const handleLogin = useCallback(async() => {
+    const value = token.trim()
+    if (!value) { setLoginError('请先粘贴 GitHub 令牌'); return }
+    setAuthBusy(true)
+    setLoginError('')
+    try {
+      // 认证发生在 GitHub 服务端：只认对名单仓库有写权限的 fine-grained token
+      const result = await verifyAdminToken(value)
+      if (!result.ok) { setLoginError(authErrorText(result)); return }
+      const saved = await setSecret(TOKEN_STORE_KEY, value)
+      setTokenSaved(saved.persisted)
+      if (!saved.persisted) setAuthNotice('令牌只在本机内存生效（系统 Keystore 不可用）')
+      await AsyncStorage.setItem(SESSION_STORE_KEY, '1')
+      await AsyncStorage.setItem(VERIFIED_AT_KEY, String(Date.now()))
       setUnlocked(true)
-      setLoginError('')
-      setPassword('')
-      AsyncStorage.setItem(SESSION_STORE_KEY, '1').catch(() => {})
-    } else {
-      setLoginError(password.trim()
-        ? `口令不正确（校验 ${result.hash.slice(0, 8)}…）`
-        : '请输入口令')
+    } finally {
+      setAuthBusy(false)
     }
-  }, [password])
+  }, [token])
 
   const handleLogout = useCallback(() => {
-    Alert.alert('退出登录', '下次打开需要重新输入口令。', [
+    Alert.alert('退出登录', '会从本机清除令牌，下次进入需要重新粘贴并校验。', [
       { text: '取消', style: 'cancel' },
       {
         text: '退出',
@@ -160,7 +168,12 @@ const AdminApp = memo(() => {
           setUnlocked(false)
           setOfflineAuth('')
           setTip('')
+          setAuthNotice('')
+          setToken('')
+          setTokenSaved(false)
           AsyncStorage.removeItem(SESSION_STORE_KEY).catch(() => {})
+          AsyncStorage.removeItem(VERIFIED_AT_KEY).catch(() => {})
+          removeSecret(TOKEN_STORE_KEY).catch(() => {})
         },
       },
     ])
@@ -169,13 +182,16 @@ const AdminApp = memo(() => {
   // ---------------------------------------------------------------- 云端文件
 
   const persistToken = useCallback(async() => {
-    const result = await setSecret(TOKEN_STORE_KEY, token.trim())
-    setTokenSaved(true)
-    if (result.persisted) {
-      Alert.alert('已保存', 'Token 已用系统 Keystore 硬件加密保存，不会写进 APK、也不再是明文。')
-    } else {
-      Alert.alert('只在本机内存生效', `${result.reason ?? '硬件加密不可用'}\n\n关闭应用后需要重新粘贴 Token。`)
-    }
+    const value = token.trim()
+    if (!value) { Alert.alert('令牌为空', '请粘贴 GitHub 令牌'); return }
+    const result = await verifyAdminToken(value)
+    if (!result.ok) { Alert.alert('校验失败', authErrorText(result)); return }
+    const saved = await setSecret(TOKEN_STORE_KEY, value)
+    setTokenSaved(saved.persisted)
+    await AsyncStorage.setItem(VERIFIED_AT_KEY, String(Date.now()))
+    Alert.alert('已校验', saved.persisted
+      ? '令牌已通过 GitHub 校验，并用系统 Keystore 加密保存。'
+      : `令牌已通过校验，但只能留在这块内存：${saved.reason ?? '硬件加密不可用'}`)
   }, [token])
 
   /**
@@ -545,31 +561,34 @@ const AdminApp = memo(() => {
       <SafeAreaView style={styles.page}>
         <ScrollView contentContainerStyle={styles.loginWrap} keyboardShouldPersistTaps="handled">
           <Text style={styles.brandTitle}>Yieyu Admin</Text>
-          <Text style={styles.brandSub}>设备授权工具 · 需口令登录</Text>
+          <Text style={styles.brandSub}>设备授权工具 · 凭 GitHub 令牌进入</Text>
 
           <View style={styles.inputBox}>
             <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="请输入管理员口令"
+              value={token}
+              onChangeText={setToken}
+              placeholder="github_pat_…（只授权名单仓库）"
               placeholderTextColor="#5a6270"
               secureTextEntry={!showPwd}
               autoCapitalize="none"
               autoCorrect={false}
-              onSubmitEditing={handleLogin}
+              onSubmitEditing={() => { void handleLogin() }}
               style={styles.input}
             />
           </View>
           <Pressable onPress={() => { setShowPwd(v => !v) }} style={({ pressed }) => [styles.eyeBtn, pressed && styles.pressed]}>
-            <Text style={styles.eyeText}>{showPwd ? '隐藏口令' : '显示口令'}</Text>
+            <Text style={styles.eyeText}>{showPwd ? '隐藏令牌' : '显示令牌'}</Text>
           </Pressable>
           {loginError ? <Text style={styles.error}>{loginError}</Text> : null}
 
-          <Pressable onPress={handleLogin} style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
-            <Text style={styles.primaryText}>进入</Text>
+          <Pressable onPress={() => { void handleLogin() }} style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
+            <Text style={styles.primaryText}>{authBusy ? '校验中…' : '校验并进入'}</Text>
           </Pressable>
 
-          <Text style={styles.hint}>登录一次后会记住登录状态，重开无需再输口令（可在主界面「退出登录」）。</Text>
+          <Text style={styles.hint}>
+            校验由 GitHub 服务端完成：只认对 {REPO} 有写权限的 fine-grained token。
+            令牌用系统 Keystore 加密保存，不进 APK、不进 AsyncStorage。
+          </Text>
 
           <View style={styles.dangerBox}>
             <Text style={styles.dangerTitle}>⚠️ 私钥所在，严禁外传</Text>
@@ -594,6 +613,12 @@ const AdminApp = memo(() => {
             <Text style={styles.logoutText}>退出登录</Text>
           </Pressable>
         </View>
+
+        {authNotice ? (
+          <View style={styles.dangerBox}>
+            <Text style={styles.dangerTitle}>⚠️ {authNotice}</Text>
+          </View>
+        ) : null}
 
         <View style={styles.dangerBox}>
           <Text style={styles.dangerTitle}>⚠️ 严禁外传</Text>
@@ -739,7 +764,7 @@ const AdminApp = memo(() => {
             <TextInput
               value={token}
               onChangeText={setToken}
-              placeholder={tokenSaved ? '已保存，可覆盖' : 'ghp_xxx（需要 repo 写权限）'}
+              placeholder={tokenSaved ? '已保存，可覆盖' : 'github_pat_…（只授权名单仓库）'}
               placeholderTextColor="#5a6270"
               autoCapitalize="none"
               secureTextEntry
@@ -747,7 +772,7 @@ const AdminApp = memo(() => {
             />
           </View>
           <Pressable onPress={() => { void persistToken() }} style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}>
-            <Text style={styles.secondaryText}>{tokenSaved ? '更新 Token' : '保存 Token'}</Text>
+            <Text style={styles.secondaryText}>{tokenSaved ? '更新并重新校验' : '保存并校验'}</Text>
           </Pressable>
 
           <View style={{ flexDirection: 'row', marginTop: 10 }}>

@@ -144,6 +144,8 @@ jobs:
           PUBLIC_REPO: Yieyuqwqs/Yieyu-Update
           # 过渡期：软发布（不强制老版本升级）。等存量用户基本换到 Aurora-64 之后再关掉
           SOFT_RELEASE: '1'
+          # 清单签名私钥（PKCS#8 PEM 的 base64）。缺失时脚本会直接失败，不会发出未签名清单
+          UPDATE_SIGNING_KEY_B64: ${{ secrets.UPDATE_SIGNING_KEY_B64 }}
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN}" ]; then
