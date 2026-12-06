@@ -170,7 +170,7 @@ export default memo(() => {
   }, [lanInfo])
 
   const toggleHiRes = useCallback(() => {
-    const enable = !(hiresEnabled === true)
+    const enable = !hiresEnabled
     updateSetting({ 'player.hires.enable': enable })
     // 采样率要重新 configure，原生侧会重建一次音频管线
     setTimeout(() => { applyHiRes() }, 60)
@@ -179,7 +179,7 @@ export default memo(() => {
 
   const pickRate = useCallback((rate: number) => {
     updateSetting({ 'player.hires.target': rate })
-    if (hiresEnabled === true) setTimeout(() => { applyHiRes() }, 60)
+    if (hiresEnabled) setTimeout(() => { applyHiRes() }, 60)
   }, [hiresEnabled])
 
   const pickCueDir = useCallback(() => {
@@ -238,7 +238,7 @@ export default memo(() => {
   }, [cueBusy, cueFiles, cueDir, exportCue])
 
   const hiresStatus = useMemo(() => {
-    if (hiresEnabled !== true) return '已关闭'
+    if (!hiresEnabled) return '已关闭'
     if (!soundStats) return '状态未知（未拿到原生自检数据）'
     if (!soundStats.hiresSupported) return `不可用：${soundStats.hiresError || '当前 ABI 没有原生库'}`
     const output = soundStats.hiresOutputRate > 0 ? soundStats.hiresOutputRate : lastHiresOutputRef.current
@@ -246,14 +246,14 @@ export default memo(() => {
     const degraded = soundStats.hiresDegraded === true || effective < soundStats.hiresTarget
     const degradeTag = !degraded ? ''
       : effective <= 0 ? ' · 已降级(直通)'
-      : ` · 已降级(目标 ${formatKhz(soundStats.hiresTarget)}kHz)`
+        : ` · 已降级(目标 ${formatKhz(soundStats.hiresTarget)}kHz)`
     if (output > 0) {
       return `${formatKhz(output)} kHz${soundStats.hiresInputRate > 0 ? ` · 源 ${formatKhz(soundStats.hiresInputRate)} kHz` : ''}${soundStats.hiresFrames > 0 ? ` · 已处理 ${soundStats.hiresFrames} 帧` : ''}${degradeTag}`
     }
     return `目标 ${formatKhz(soundStats.hiresTarget)} kHz${degraded ? '' : ' · 切歌后生效'}${degradeTag}`
   }, [hiresEnabled, soundStats])
 
-  const hiresActive = hiresEnabled === true &&
+  const hiresActive = hiresEnabled &&
     ((soundStats?.hiresOutputRate ?? 0) > 0 || lastHiresOutputRef.current > 0)
 
   const lanOn = !!lanInfo?.url
@@ -283,7 +283,7 @@ export default memo(() => {
                 </View>
               </View>
               <TouchableOpacity
-                onPress={lanOn ? () => setLanModal(true) : startLan}
+                onPress={lanOn ? () => { setLanModal(true) } : startLan}
                 disabled={lanBusy}
                 activeOpacity={0.6}
               >
@@ -309,18 +309,18 @@ export default memo(() => {
                 <Text size={14} style={styles.cardTitle}>C++ 多相 sinc 重采样</Text>
                 <View style={[styles.tag, hiresActive ? styles.tagOn : null]}>
                   <Text size={10} style={[styles.tagText, hiresActive ? styles.tagTextOn : null]}>
-                    {hiresActive ? '运行中' : (hiresEnabled === true ? '已开启' : '关闭')}
+                    {hiresActive ? '运行中' : (hiresEnabled ? '已开启' : '关闭')}
                   </Text>
                 </View>
               </View>
               <TouchableOpacity onPress={toggleHiRes} activeOpacity={0.7}>
                 <Gradient
-                  colors={hiresEnabled === true ? ['#6EE7B7', '#3B82F6'] : ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.12)']}
+                  colors={hiresEnabled ? ['#6EE7B7', '#3B82F6'] : ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.12)']}
                   direction="horizontal"
                   steps={14}
                   style={styles.switchWrap}
                 >
-                  <View style={[styles.switchKnob, hiresEnabled === true ? styles.switchKnobOn : null]} />
+                  <View style={[styles.switchKnob, hiresEnabled ? styles.switchKnobOn : null]} />
                 </Gradient>
               </TouchableOpacity>
             </View>
@@ -363,7 +363,7 @@ export default memo(() => {
               : null}
             {cueFiles.length > 0 && !cueModal
               ? (
-                  <TouchableOpacity onPress={() => setCueModal(true)} activeOpacity={0.6}>
+                  <TouchableOpacity onPress={() => { setCueModal(true) }} activeOpacity={0.6}>
                     <Text size={12} style={styles.link} color={theme['c-primary-font']}>
                       上次扫描到 {cueFiles.length} 个 .cue，点这里继续处理
                     </Text>
@@ -375,7 +375,7 @@ export default memo(() => {
       </Section>
 
       {/* ---------------- 局域网地址弹窗 ---------------- */}
-      <Modal visible={lanModal} transparent animationType="fade" onRequestClose={() => setLanModal(false)}>
+      <Modal visible={lanModal} transparent animationType="fade" onRequestClose={() => { setLanModal(false) }}>
         <View style={styles.mask}>
           <View style={[styles.dialog, { backgroundColor: theme['c-content-background'] }]}>
             <Text size={16} style={styles.dialogTitle}>局域网传歌</Text>
@@ -397,7 +397,7 @@ export default memo(() => {
                 ? <Text size={11} style={styles.hint} color={theme['c-500']}>还没有收到文件…</Text>
                 : received.map((line, index) => <Text size={12} key={index} style={styles.listItem}>{line}</Text>)}
             </ScrollView>
-            <TouchableOpacity style={styles.close} onPress={() => setLanModal(false)}>
+            <TouchableOpacity style={styles.close} onPress={() => { setLanModal(false) }}>
               <Text size={13}>收起（服务继续运行）</Text>
             </TouchableOpacity>
           </View>
@@ -405,7 +405,7 @@ export default memo(() => {
       </Modal>
 
       {/* ---------------- CUE 列表弹窗 ---------------- */}
-      <Modal visible={cueModal} transparent animationType="fade" onRequestClose={() => setCueModal(false)}>
+      <Modal visible={cueModal} transparent animationType="fade" onRequestClose={() => { setCueModal(false) }}>
         <View style={styles.mask}>
           <View style={[styles.dialog, { backgroundColor: theme['c-content-background'] }]}>
             <Text size={16} style={styles.dialogTitle}>CUE 分轨（{cueFiles.length}）</Text>
@@ -422,7 +422,7 @@ export default memo(() => {
               <TouchableOpacity style={styles.btn} onPress={exportAllCue} disabled={!!cueBusy}>
                 <Text size={13} color={theme['c-primary-font']}>全部导出</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.btn} onPress={() => setCueModal(false)}>
+              <TouchableOpacity style={styles.btn} onPress={() => { setCueModal(false) }}>
                 <Text size={13}>关闭</Text>
               </TouchableOpacity>
             </View>

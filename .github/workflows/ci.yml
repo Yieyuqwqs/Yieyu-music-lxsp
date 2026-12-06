@@ -49,6 +49,9 @@ jobs:
       - name: GitHub 镜像回归
         run: node --import ./tests/authz/hook.mjs tests/gh/run.mjs
 
+      - name: 强更清单验签回归
+        run: node --import ./tests/lxsp/hook.mjs tests/update/run.mjs
+
       - name: 条件分支审计
         run: node tools/if-audit.mjs
 

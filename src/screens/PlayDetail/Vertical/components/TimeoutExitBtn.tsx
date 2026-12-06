@@ -1,11 +1,9 @@
 import { memo, useRef } from 'react'
 import TimeoutExitEditModal, { type TimeoutExitEditModalType, useTimeInfo } from '@/components/TimeoutExitEditModal'
-import { useTheme } from '@/store/theme/hook'
 import Btn from './Btn'
 
 
 export default memo(() => {
-  const theme = useTheme()
   const modalRef = useRef<TimeoutExitEditModalType>(null)
 
   const timeInfo = useTimeInfo()

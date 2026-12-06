@@ -34,7 +34,7 @@ export const parseVersion = (value: string): ParsedVersion => {
 export const compareVersion = (a: string, b: string): -1 | 0 | 1 => {
   const pa = parseVersion(a)
   const pb = parseVersion(b)
-  const keys: (keyof ParsedVersion)[] = ['major', 'minor', 'patch', 'build']
+  const keys: Array<keyof ParsedVersion> = ['major', 'minor', 'patch', 'build']
   for (const key of keys) {
     if (pa[key] > pb[key]) return 1
     if (pa[key] < pb[key]) return -1

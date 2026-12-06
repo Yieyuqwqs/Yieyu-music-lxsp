@@ -31,7 +31,7 @@ export const getBtAudioState = async(): Promise<BtAudioState> => {
   try {
     const state = await mod.getState()
     return {
-      connected: state?.connected === true,
+      connected: state?.connected,
       name: typeof state?.name === 'string' ? state.name : '',
       type: typeof state?.type === 'string' ? state.type : '',
     }
@@ -44,7 +44,7 @@ export const getBtAudioState = async(): Promise<BtAudioState> => {
 export const openDeveloperOptions = async(): Promise<boolean> => {
   if (!mod) return false
   try {
-    return await mod.openDeveloperOptions() === true
+    return await mod.openDeveloperOptions()
   } catch {
     return false
   }
@@ -54,7 +54,7 @@ export const openDeveloperOptions = async(): Promise<boolean> => {
 export const onBtAudioChanged = (listener: (state: BtAudioState) => void) => {
   const sub = DeviceEventEmitter.addListener('YieyuBtAudioChanged', (state: BtAudioState) => {
     listener({
-      connected: state?.connected === true,
+      connected: state?.connected,
       name: typeof state?.name === 'string' ? state.name : '',
       type: typeof state?.type === 'string' ? state.type : '',
     })

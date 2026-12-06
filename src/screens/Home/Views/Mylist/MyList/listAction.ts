@@ -4,7 +4,7 @@ import syncSourceList from '@/core/syncSourceList'
 import { log } from '@/utils/log'
 import { filterFileName, filterMusicList, formatPlayTime2, toNewMusicInfo } from '@/utils'
 import { handleImportListPart } from '@/screens/Home/Views/Setting/settings/Backup/actions'
-import { readMetadata, scanAudioFiles, type MusicMetadataFull } from '@/utils/localMediaMetadata'
+import { readMetadataTyped, scanAudioFiles, type MusicMetadataFull } from '@/utils/localMediaMetadata'
 import { expandCueInFolder } from '@/core/cue'
 import settingState from '@/store/setting/state'
 import BackgroundTimer from 'react-native-background-timer'
@@ -116,7 +116,7 @@ export const buildLocalMusicInfo = (filePath: string, metadata: MusicMetadataFul
     name: metadata.name,
     singer: metadata.singer,
     source: 'local',
-    interval: formatPlayTime2(metadata.interval),
+    interval: formatPlayTime2(Number(metadata.interval)),
     meta: {
       albumName: metadata.albumName,
       filePath,
@@ -138,7 +138,7 @@ const createLocalMusicInfos = async(filePaths: string[], errorPath: string[]): P
       filePaths.shift(),
     ].filter(Boolean) as string[]
 
-    await Promise.all(tasks.map(async path => readMetadata(path).then(info => ([path, info] as const)))).then((res) => {
+    await Promise.all(tasks.map(async path => readMetadataTyped(path).then(info => ([path, info] as const)))).then((res) => {
       for (const [path, info] of res) {
         if (!info) {
           errorPath.push(path)

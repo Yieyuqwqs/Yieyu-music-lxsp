@@ -22,12 +22,9 @@ export const logPlaybackStateWithSnapshot = async(state: string): Promise<void> 
 }
 
 export const logPlaybackState = (state: string, detail: Record<string, unknown> = {}): void => {
-  state === lastState
-    ? undefined
-    : (() => {
-        lastState = state
-        log.info(`${PREFIX} state=${state} ${JSON.stringify(detail)}`)
-      })()
+  if (state === lastState) return
+  lastState = state
+  log.info(`${PREFIX} state=${state} ${JSON.stringify(detail)}`)
 }
 
 /** 播放错误：连带把当前轨、时长、位置打出来，便于判定是 URL 被拒还是解码失败 */

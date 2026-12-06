@@ -169,7 +169,7 @@ export const handleReadFile = async<T = unknown>(path: string): Promise<T> => {
     data = await readFile(tempFilePath)
     await unlink(tempFilePath)
   }
-  data = JSON.parse(data)
+  data = JSON.parse(String(data))
 
   // 修复PC v1.14.0出现的导出数据被序列化两次的问题
   if (typeof data != 'object') {

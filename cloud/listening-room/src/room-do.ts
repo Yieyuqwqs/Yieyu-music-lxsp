@@ -10,20 +10,18 @@
  * - 音频：永远不经过这里；三类直链候选只在内存里存，切歌/散会即清
  */
 import {
-  defaultSettings, emptyPlayback, isControlType, isRequestType, trackStableKey,
+  defaultSettings, emptyPlayback, isControlType, isRequestType,
   type ClientMessage, type ErrorCode, type JoinRoomResponse, type MemberRole, type MemberState,
-  type PlaybackMode, type RoomSnapshot, type RoomState, type ServerMessage, type TrackRef,
+  type RoomSnapshot, type RoomState, type ServerMessage, type TrackRef,
 } from './protocol'
-import { anchorForPause, anchorForPlay, anchorForSeek, anchorForSetTrack, playheadAt } from './clock'
+import { anchorForPause, anchorForPlay, anchorForSeek, anchorForSetTrack } from './clock'
 
-interface Env {
-  // 目前房间完全自足，没有外部绑定
-  [key: string]: unknown
-}
+type Env = Record<string, unknown>
 
 /** Workers 里 101 能带 webSocket；node 的 Response 不允许 101，单测退回朴素对象 */
 const upgradeResponse = (client: unknown): Response => {
   try {
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Workers 的 WebSocket 升级响应没有对应类型
     return new Response(null, { status: 101, webSocket: client } as never)
   } catch (error) {
     return { status: 101, webSocket: client } as unknown as Response
@@ -170,7 +168,7 @@ export class ListeningRoomDO {
     if (url.pathname === '/join' && request.method === 'POST') {
       const body = await safeJson<{ memberSecret?: string, role?: MemberRole }>(request)
       const memberId = crypto.randomUUID()
-      const memberSecret = body?.memberSecret || crypto.randomUUID()
+      const memberSecret = body?.memberSecret ?? crypto.randomUUID()
       const role: MemberRole = body?.role === 'LISTENER' ? 'LISTENER' : (this.hasController(state) ? 'LISTENER' : 'CONTROLLER')
       await this.addMember(state, { memberId, role, online: false, joinedAt: this.now(), lastSeenAt: this.now() })
       await this.ctx.storage.put(SECRET_KEY_PREFIX + memberId, memberSecret)
@@ -214,6 +212,7 @@ export class ListeningRoomDO {
     }
 
     const pair = new WebSocketPair()
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- WebSocketPair 是 Workers 运行时全局对象，没有 TS 类型
     const [client, server] = Object.values(pair)
     const serverWs = server ?? pair[1]
     this.ctx.acceptWebSocket(serverWs as never, [memberId])
@@ -275,7 +274,7 @@ export class ListeningRoomDO {
     }
 
     if (!isControlType(message.type)) {
-      this.send(ws, { type: 'error', code: 'bad_request', message: `未知消息类型 ${message.type}` })
+      this.send(ws, { type: 'error', code: 'bad_request', message: `未知消息类型 ${String(message.type)}` })
       return
     }
 
@@ -298,15 +297,25 @@ export class ListeningRoomDO {
       this.send(ws, { type: 'request_rejected', requestType, memberId: member.memberId, reason })
     }
 
-    if (member.role === 'CONTROLLER') return reject('控制端直接发控制事件，不需要 REQUEST_*')
-    if (!state.settings.allowListenerRequests) return reject('房间不允许成员请求')
+    if (member.role === 'CONTROLLER') {
+      reject('控制端直接发控制事件，不需要 REQUEST_*')
+      return
+    }
+    if (!state.settings.allowListenerRequests) {
+      reject('房间不允许成员请求')
+      return
+    }
 
     const controller = state.members.find(item => item.role === 'CONTROLLER')
-    if (state.settings.requireHostOnline && !controller?.online) return reject('房主不在线')
+    if (state.settings.requireHostOnline && !controller?.online) {
+      reject('房主不在线')
+      return
+    }
 
     const requestedKey = (message as { requestTrackStableKey?: string }).requestTrackStableKey
     if (!requestedKey || requestedKey !== state.playback.trackStableKey) {
-      return reject('requestTrackStableKey 与当前曲目不一致')
+      reject('requestTrackStableKey 与当前曲目不一致')
+      return
     }
 
     switch (requestType) {
@@ -323,7 +332,8 @@ export class ListeningRoomDO {
         await this.applyControl(state, { type: 'SET_TRACK', track: (message as { track: TrackRef }).track })
         break
       default:
-        return reject('不支持的请求')
+        reject('不支持的请求')
+        return
     }
     this.broadcast({ type: 'request_acked', requestType, memberId: member.memberId })
   }

@@ -12,7 +12,7 @@ import { type SettingScreenIds } from '../Main'
 export default memo(({ onSelect }: { onSelect: (id: SettingScreenIds) => void }) => {
   const theme = useTheme()
   const t = useI18n()
-  const versionName = (typeof process !== 'undefined' && process.versions?.app) || ''
+  const versionName = (typeof process !== 'undefined' ? process.versions?.app : undefined) ?? ''
 
   return (
     <ScrollView

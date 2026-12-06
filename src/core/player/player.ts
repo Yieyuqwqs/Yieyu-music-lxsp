@@ -343,7 +343,7 @@ const tryRadioMode = async(): Promise<LX.Player.PlayMusicInfo | null> => {
   const current = playerState.playMusicInfo.musicInfo
   if (!current || !('source' in current) || current.source == 'local') return null
   try {
-    const others = await getOtherSource(current as LX.Music.MusicInfoOnline, true)
+    const others = await getOtherSource(current, true)
     if (!others.length) return null
     const existingIds = new Set<string>()
     for (const item of playerState.tempPlayList) existingIds.add(item.musicInfo.id)

@@ -50,10 +50,6 @@ const Checkbox = ({
   const checked = status === 'checked'
   const indeterminate = status === 'indeterminate'
 
-  const icon = indeterminate
-    ? 'minus-box'
-    : 'checkbox-marked'
-
   const { current: scaleAnim } = React.useRef<Animated.Value>(
     new Animated.Value(checked ? 1 : 0),
   )

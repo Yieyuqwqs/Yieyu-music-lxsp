@@ -62,7 +62,7 @@ export class ListenTogetherClient {
   private session: JoinResult | null = null
   private state: RoomState | null = null
   private clockSync: ClockSync = emptyClockSync()
-  private listeners = new Set<(event: ListenTogetherEvent) => void>()
+  private readonly listeners = new Set<(event: ListenTogetherEvent) => void>()
   private pingTimer: ReturnType<typeof setInterval> | null = null
   private manualClose = false
   private reconnectAttempt = 0
@@ -98,7 +98,7 @@ export class ListenTogetherClient {
   private async call<T>(path: string, body?: unknown): Promise<T> {
     // 手机网络对 workers.dev 这类域名可能直接挂住：必须自己加超时，否则 UI 会永远「处理中」
     const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const timer = controller ? setTimeout(() => controller.abort(), this.requestTimeoutMs) : null
+    const timer = controller ? setTimeout(() => { controller.abort() }, this.requestTimeoutMs) : null
     let response: Awaited<ReturnType<typeof fetch>>
     try {
       response = await this.fetchImpl(`${this.baseUrl}${path}`, {
@@ -234,7 +234,7 @@ export class ListenTogetherClient {
   private startPing(): void {
     this.stopPing()
     this.pingOnce()
-    this.pingTimer = setInterval(() => this.pingOnce(), this.pingIntervalMs)
+    this.pingTimer = setInterval(() => { this.pingOnce() }, this.pingIntervalMs)
   }
 
   private stopPing(): void {
@@ -311,7 +311,9 @@ export class ListenTogetherClient {
       this.emit({ type: 'error', code: 'bad_request', message: '房间里还没有曲目' })
       return
     }
-    this.sendRaw({ ...message, requestTrackStableKey: key } as ClientMessage)
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- 消息是联合类型，补一个字段后没法用类型注解收窄
+    const payload = { ...message, requestTrackStableKey: key } as ClientMessage
+    this.sendRaw(payload)
   }
 
   /** 从 app 的歌曲对象生成 TrackRef（统一 stableKey 规则） */

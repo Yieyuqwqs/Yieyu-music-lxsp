@@ -59,11 +59,11 @@ let screenOffBound = false
 
 const errText = (error: unknown) => {
   const value = error as { message?: string } | null
-  return value?.message || '未知错误'
+  return value?.message ?? '未知错误'
 }
 
 // <T,> 的逗号：TS+JSX 解析器会把 `<T>` 当 JSX 标签，去掉逗号这个文件就解析不了（CI 会红）
-const withTimeout = <T,>(promise: Promise<T>, ms: number, tip = 'timeout'): Promise<T> => new Promise((resolve, reject) => {
+const withTimeout = async <T,>(promise: Promise<T>, ms: number, tip = 'timeout'): Promise<T> => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { reject(new Error(tip)) }, ms)
   promise.then(
     value => { clearTimeout(timer); resolve(value) },
@@ -100,7 +100,7 @@ const pullList = async <T extends { updatedAt: number }>(
 const readCloudCache = async() => {
   try {
     const cached = await getData<CloudSnapshot>(KEY_CLOUD_CACHE)
-    if (cached && (cached.whitelist || cached.blacklist)) {
+    if (cached && (cached.whitelist ?? cached.blacklist)) {
       cloud = {
         whitelist: cached.whitelist ?? null,
         blacklist: cached.blacklist ?? null,
@@ -122,7 +122,7 @@ const syncCloud = async(): Promise<boolean> => {
     withTimeout(pullList(AUTHZ_WHITELIST_FILE, parseWhitelist), AUTHZ_SYNC_TIMEOUT).catch(() => null),
     withTimeout(pullList(AUTHZ_BLACKLIST_FILE, parseBlacklist), AUTHZ_SYNC_TIMEOUT).catch(() => null),
   ])
-  const gotSomething = !!(whitelist || blacklist)
+  const gotSomething = !!(whitelist ?? blacklist)
   if (whitelist) cloud.whitelist = whitelist
   if (blacklist) cloud.blacklist = blacklist
   cloudFresh = gotSomething
@@ -242,6 +242,7 @@ const pushGateIfBlocked = () => {
 export const getDeviceCode = async(): Promise<string> => {
   if (deviceCode) return deviceCode
   try {
+    // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
     deviceCode = await authzNative.getDeviceCode()
   } catch (error) {
     console.warn('[authz] getDeviceCode failed:', errText(error))
@@ -257,6 +258,7 @@ const getEntryKey = async(): Promise<string> => {
   const code = await getDeviceCode()
   if (!code) return ''
   try {
+    // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
     entryCodeKey = await authzNative.getEntryKey(code)
   } catch (error) {
     console.warn('[authz] getEntryKey failed:', errText(error))

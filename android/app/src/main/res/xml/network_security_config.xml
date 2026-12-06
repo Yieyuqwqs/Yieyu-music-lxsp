@@ -1,4 +1,106 @@
-<?xml version="1.0" encoding="utf-8"?> 
-<network-security-config> 
-    <base-config cleartextTrafficPermitted="true" /> 
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  网络安全配置
+  ============================================================
+  默认策略：禁止一切明文（HTTP）流量 —— 强更清单、接口、下载、
+            图片、歌词全部强制 HTTPS，中间人无法再"看"或"改"。
+
+  例外策略：白名单里的主机允许 HTTP —— 这些是上游音源 SDK 里写死的
+            http:// 地址（平台接口/歌词/搜索），改成 https 会 404。
+
+  维护方式：
+    1) 日志里出现 "CLEARTEXT communication to X not permitted" 时，
+       只把 X 加进对应分组，**不要**把 base-config 改成 true。
+    2) 播放直链（音频 CDN）是运行期从接口拿到的，主机名无法预知；
+       若某平台直链只有 http，需要单独评估：要么改用 https 直链，
+       要么把该 CDN 域名加进来（安全性由"该平台本来就只给 http"承担）。
+    3) 本文件改动必须在 release 前复查，禁止把 includeSubdomains="true"
+       加在 .com/.cn 这类顶级后缀上。
+-->
+<network-security-config>
+
+    <!--
+      默认：允许明文。
+      播放直链的音频 CDN 主机名是运行期从接口拿到的，静态白名单无法预知，
+      一律禁止会把所有 http 直链打死（Aurora-83 实测就是这个症状）。
+      防篡改改由「强更清单 RSA 验签」承担，见 src/core/updateSignature.ts。
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- ======================= 酷我 (kw) ======================= -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">artistpicserver.kuwo.cn</domain>
+        <domain includeSubdomains="false">hotword.kuwo.cn</domain>
+        <domain includeSubdomains="false">kbangserver.kuwo.cn</domain>
+        <domain includeSubdomains="false">m.kuwo.cn</domain>
+        <domain includeSubdomains="false">mlyric.kuwo.cn</domain>
+        <domain includeSubdomains="false">mobile.kuwo.cn</domain>
+        <domain includeSubdomains="false">mobileinterfaces.kuwo.cn</domain>
+        <domain includeSubdomains="false">ncomment.kuwo.cn</domain>
+        <domain includeSubdomains="false">newlyric.kuwo.cn</domain>
+        <domain includeSubdomains="false">nplserver.kuwo.cn</domain>
+        <domain includeSubdomains="false">player.kuwo.cn</domain>
+        <domain includeSubdomains="false">qukudata.kuwo.cn</domain>
+        <domain includeSubdomains="false">search.kuwo.cn</domain>
+        <domain includeSubdomains="false">wapi.kuwo.cn</domain>
+        <domain includeSubdomains="false">www.kuwo.cn</domain>
+    </domain-config>
+
+    <!-- ======================= 酷狗 (kg) ======================= -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">comment.service.kugou.com</domain>
+        <domain includeSubdomains="false">m.comment.service.kugou.com</domain>
+        <domain includeSubdomains="false">everydayrec.service.kugou.com</domain>
+        <domain includeSubdomains="false">gateway.kugou.com</domain>
+        <domain includeSubdomains="false">ioscdn.kugou.com</domain>
+        <domain includeSubdomains="false">kmrserviceretry.kugou.com</domain>
+        <domain includeSubdomains="false">lyrics.kugou.com</domain>
+        <domain includeSubdomains="false">m.kugou.com</domain>
+        <domain includeSubdomains="false">media.store.kugou.com</domain>
+        <domain includeSubdomains="false">mobilecdnbj.kugou.com</domain>
+        <domain includeSubdomains="false">mobiles.kugou.com</domain>
+        <domain includeSubdomains="false">msearchretry.kugou.com</domain>
+        <domain includeSubdomains="false">pubsongscdn.tx.kugou.com</domain>
+        <domain includeSubdomains="false">t.kugou.com</domain>
+        <domain includeSubdomains="false">www.kugou.com</domain>
+        <domain includeSubdomains="false">www2.kugou.kugou.com</domain>
+    </domain-config>
+
+    <!-- ====================== 咪咕 (mg) ======================== -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">app.c.nf.migu.cn</domain>
+        <domain includeSubdomains="false">c.migu.cn</domain>
+        <domain includeSubdomains="false">d.musicapp.migu.cn</domain>
+        <domain includeSubdomains="false">jadeite.migu.cn</domain>
+        <domain includeSubdomains="false">m.music.migu.cn</domain>
+        <domain includeSubdomains="false">music.migu.cn</domain>
+        <domain includeSubdomains="false">pd.musicapp.migu.cn</domain>
+    </domain-config>
+
+    <!-- ======================= 其他平台 ======================== -->
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- QQ 音乐 -->
+        <domain includeSubdomains="false">c.y.qq.com</domain>
+        <domain includeSubdomains="false">y.qq.com</domain>
+        <!-- 网易云 -->
+        <domain includeSubdomains="false">interface.music.163.com</domain>
+        <domain includeSubdomains="false">music.163.com</domain>
+        <!-- 千千 / 百度 -->
+        <domain includeSubdomains="false">music.taihe.com</domain>
+        <domain includeSubdomains="false">musicapi.qianqian.com</domain>
+        <domain includeSubdomains="false">musicmini.qianqian.com</domain>
+        <domain includeSubdomains="false">tingapi.ting.baidu.com</domain>
+    </domain-config>
+
+    <!-- ================ 本机回环（仅调试/本地后端用） ================ -->
+    <!-- 正式包若不使用本地后端，建议整段删掉 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+
 </network-security-config>

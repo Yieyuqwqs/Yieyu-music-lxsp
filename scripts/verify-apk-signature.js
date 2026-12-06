@@ -10,7 +10,7 @@ const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
 
-function certFingerprint (file) {
+function certFingerprint(file) {
   const buf = fs.readFileSync(file)
   let eocd = -1
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65558); i--) {
@@ -38,7 +38,7 @@ function certFingerprint (file) {
     while (o < end) {
       let [signerLen, o2] = readLen(value, o)
       const signerEnd = o2 + signerLen
-      let [sdLen, o3] = readLen(value, o2)          // signed data
+      let [, o3] = readLen(value, o2) // signed data
       let [digestsLen, o4] = readLen(value, o3)
       o4 += digestsLen
       let [certsLen, o5] = readLen(value, o4)
@@ -50,7 +50,7 @@ function certFingerprint (file) {
     }
     return null
   }
-  let cert = null, scheme = ''
+  let cert = null; let scheme = ''
   if (blocks[0xf05368c0]) { cert = certFrom(blocks[0xf05368c0]); scheme = 'v3' }
   if (!cert && blocks[0x7109871a]) { cert = certFrom(blocks[0x7109871a]); scheme = 'v2' }
   if (!cert) throw new Error('签名块中没有证书')

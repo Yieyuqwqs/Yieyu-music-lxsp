@@ -24,7 +24,7 @@ export default memo(() => {
       const logArr = log.split(/^----lx log----\n|\n----lx log----\n|\n----lx log----$/)
       // console.log(logArr)
       logArr.reverse()
-      setLogText(logArr.join('\n\n').replace(/^\n+|\n+$/, ''))
+      setLogText(String(logArr.join('\n\n')).replace(/^\n+|\n+$/, ''))
     })
   }
 

@@ -31,7 +31,7 @@ export const windowSizeTools = {
   async init() {
     // 旋转屏幕时必须重算：之前这段监听被注释掉了，横屏后尺寸一直停在竖屏值
     Dimensions.addEventListener('change', ({ window }) => {
-      if (!window || !window.width || !window.height) return
+      if (!window?.width || !window.height) return
       const next = {
         width: Math.round(window.width),
         height: Math.round(window.height),

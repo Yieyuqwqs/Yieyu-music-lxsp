@@ -38,7 +38,7 @@ export default ({ onChangeId }: {
               <TouchableOpacity
                 key={entry.id}
                 style={[styles.item, active && { backgroundColor: theme['c-primary-alpha-900'] }]}
-                onPress={() => handleChangeId(entry.id)}
+                onPress={() => { handleChangeId(entry.id) }}
                 activeOpacity={0.6}
               >
                 <Text

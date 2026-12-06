@@ -40,14 +40,14 @@ const message = String(ver.message || '').trim() || String(ver.desc || '')
  */
 const softRelease = process.env.SOFT_RELEASE === '1'
 
-const readLiveManifest = async () => {
+const readLiveManifest = async() => {
   const url = `https://raw.githubusercontent.com/${owner}/${repo}/main/update.json`
   const res = await fetch(url, { headers: { 'User-Agent': 'Yieyu-music-release' } })
   if (!res.ok) throw new Error('读取线上 update.json 失败：HTTP ' + res.status)
   return res.json()
 }
 
-const build = async () => {
+const build = async() => {
   let minSupportedVersion = version
   let minVersionCode = versionCode
   if (softRelease) {
@@ -66,6 +66,17 @@ const build = async () => {
     minVersionCode,
   }
 
+  // 清单必须签名：客户端对未签名清单一律拒绝（fail-closed）
+  if (process.env.UPDATE_SIGNING_KEY_B64) {
+    const { signManifest, loadKey } = require('./sign-update-manifest')
+    manifest.signature = signManifest(manifest, loadKey())
+    process.stderr.write('[sign] 已用 UPDATE_SIGNING_KEY_B64 签名\n')
+  } else if (process.env.ALLOW_UNSIGNED === '1') {
+    process.stderr.write('[warn] ALLOW_UNSIGNED=1：本次产出未签名清单，客户端会拒绝（只用于本地调试）\n')
+  } else {
+    throw new Error('缺少 UPDATE_SIGNING_KEY_B64：拒绝发布未签名清单')
+  }
+
   const json = JSON.stringify(manifest, null, 2) + '\n'
   if (out === '-') process.stdout.write(json)
   else {
@@ -74,7 +85,7 @@ const build = async () => {
   }
 }
 
-void build().catch(error => {
+build().catch(error => {
   process.stderr.write(String(error?.message ?? error) + '\n')
   process.exit(1)
 })

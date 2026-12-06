@@ -3,7 +3,7 @@ import { PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-na
 
 import { useTheme } from '@/store/theme/hook'
 
-export type SliderProps = {
+export interface SliderProps {
   value?: number
   minimumValue?: number
   maximumValue?: number

@@ -11,13 +11,13 @@
 //   ③ 给歌词加负补偿（bt.lyricCompensation，默认 175ms ≈ AAC 折中值）
 // 断开蓝牙后自动还原 ①②，③ 由 lyric.ts 按状态实时合成。
 
-import { updateSetting } from '@/core/common'
 import { applyHiRes } from '@/plugins/player/soundEffect'
 import settingState from '@/store/setting/state'
 import { getBtAudioState, onBtAudioChanged, type BtAudioState } from '@/utils/nativeModules/btAudio'
 
 // 运行时 require：core/common 的依赖图很大，顶层 import 容易和 lyric/player 形成环
 const getUpdateSetting = () => (
+  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/consistent-type-imports -- 运行时 require 用于打破 core/common 的循环依赖
   require('@/core/common') as typeof import('@/core/common')
 ).updateSetting
 
@@ -45,7 +45,7 @@ const emit = () => {
 /** 蓝牙模式下应该叠加到歌词偏移上的值（毫秒，负值 = 歌词延后） */
 export const getBtLyricOffsetShift = (): number => {
   const setting = settingState.setting
-  if (setting['bt.autoMode'] !== true) return 0
+  if (!setting['bt.autoMode']) return 0
   if (!state.connected) return 0
   const compensation = Number(setting['bt.lyricCompensation'])
   const ms = Number.isFinite(compensation) ? Math.max(0, Math.min(600, Math.round(compensation))) : 175
@@ -56,8 +56,8 @@ const restoreSettings = () => {
   const setting = settingState.setting
   const patch: Partial<LX.AppSetting> = {}
   if (saved) {
-    if (saved.hires && setting['player.hires.enable'] !== true) patch['player.hires.enable'] = true
-    if (saved.offload && setting['player.isEnableAudioOffload'] !== true) patch['player.isEnableAudioOffload'] = true
+    if (saved.hires && !setting['player.hires.enable']) patch['player.hires.enable'] = true
+    if (saved.offload && !setting['player.isEnableAudioOffload']) patch['player.isEnableAudioOffload'] = true
     saved = null
   }
   if (Object.keys(patch).length > 0) {
@@ -70,13 +70,13 @@ const applySettings = () => {
   const setting = settingState.setting
   if (!saved) {
     saved = {
-      hires: setting['player.hires.enable'] === true,
-      offload: setting['player.isEnableAudioOffload'] === true,
+      hires: setting['player.hires.enable'],
+      offload: setting['player.isEnableAudioOffload'],
     }
   }
   const patch: Partial<LX.AppSetting> = {}
-  if (setting['player.hires.enable'] === true) patch['player.hires.enable'] = false
-  if (setting['player.isEnableAudioOffload'] === true) patch['player.isEnableAudioOffload'] = false
+  if (setting['player.hires.enable']) patch['player.hires.enable'] = false
+  if (setting['player.isEnableAudioOffload']) patch['player.isEnableAudioOffload'] = false
   if (Object.keys(patch).length > 0) {
     getUpdateSetting()(patch)
     applyHiRes()
@@ -84,7 +84,7 @@ const applySettings = () => {
 }
 
 const applyAutoMode = () => {
-  if (settingState.setting['bt.autoMode'] !== true) return
+  if (!settingState.setting['bt.autoMode']) return
   if (state.connected) applySettings()
   else if (saved) restoreSettings()
 }
@@ -110,7 +110,7 @@ export const initBtMode = async() => {
   inited = true
   onBtAudioChanged(handleState)
   global.state_event.on('configUpdated', (keys) => {
-    if (keys.includes('bt.autoMode') && settingState.setting['bt.autoMode'] !== true) resetBtAutoMode()
+    if (keys.includes('bt.autoMode') && !settingState.setting['bt.autoMode']) resetBtAutoMode()
   })
   try {
     handleState(await getBtAudioState())

@@ -2,7 +2,6 @@ import { memo, useMemo } from 'react'
 import { View } from 'react-native'
 
 import Text from '@/components/common/Text'
-import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import { usePlayMusicInfo } from '@/store/player/hook'
 import { useDownloadTask } from '@/store/downloadList/hook'
@@ -16,7 +15,6 @@ import { createStyle } from '@/utils/tools'
  * 播放页顶部的“当前播放音质”信息条
  */
 export default memo(() => {
-  const theme = useTheme()
   const t = useI18n()
   const playMusicInfo = usePlayMusicInfo()
   const musicInfo = playMusicInfo.musicInfo
@@ -24,14 +22,14 @@ export default memo(() => {
 
   const isListItem = !!musicInfo && 'progress' in musicInfo
   const isOnline = !!musicInfo && !isListItem && 'source' in musicInfo && musicInfo.source != 'local'
-  const taskId = musicInfo && !isListItem ? getTaskId(musicInfo as LX.Music.MusicInfo) : ''
+  const taskId = musicInfo && !isListItem ? getTaskId(musicInfo) : ''
   const task = useDownloadTask(taskId)
 
   const qualityLabel = useMemo(() => {
     if (!musicInfo?.id) return ''
     if (task?.metadata?.quality) return t(getQualityLabelKey(task.metadata.quality as LX.QualitySetting) as never)
     if (isListItem) return ''
-    if (isOnline) return t(getQualityLabelKey(getPlayQuality(playQuality, musicInfo as LX.Music.MusicInfoOnline)) as never)
+    if (isOnline) return t(getQualityLabelKey(getPlayQuality(playQuality, musicInfo)) as never)
     const local = musicInfo as LX.Music.MusicInfoLocal
     return (local.meta?.ext ?? '').toUpperCase() || 'LOCAL'
   }, [musicInfo, task, isListItem, isOnline, playQuality, t])

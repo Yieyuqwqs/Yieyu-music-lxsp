@@ -1,5 +1,5 @@
 import { temporaryDirectoryPath, readDir, unlink, extname } from '@/utils/fs'
-import { readPic as _readPic } from 'react-native-local-media-metadata'
+import { readMetadata as _readMetadata, readPic as _readPic } from 'react-native-local-media-metadata'
 export {
   type MusicMetadata,
   type MusicMetadataFull,
@@ -9,6 +9,18 @@ export {
   readLyric,
   writeLyric,
 } from 'react-native-local-media-metadata'
+
+/** react-native-local-media-metadata 也没带 lib/typescript，导出全是 any，这里补一层真实类型 */
+export interface LocalMetadata {
+  name: string
+  singer: string
+  interval: number
+  albumName: string
+  ext: string
+}
+
+export const readMetadataTyped = async(path: string): Promise<LocalMetadata | null> =>
+  _readMetadata(path) as Promise<LocalMetadata | null>
 
 let cleared = false
 const picCachePath = temporaryDirectoryPath + '/local-media-metadata'

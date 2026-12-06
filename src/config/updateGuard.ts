@@ -23,5 +23,8 @@ export const UPDATE_GUARD_URLS = [
 /** 下载页（没有具体版号时用它）：必须指向公开仓库的 Release，私有仓库的下载页匿名打不开 */
 export const UPDATE_DOWNLOAD_URL = `https://github.com/${UPDATE_GUARD_OWNER}/${UPDATE_GUARD_REPO}/releases/latest`
 
+/** 允许的下载地址前缀（清单里的 downloadUrl 必须以此开头，防止被引导到第三方域名） */
+export const UPDATE_DOWNLOAD_PREFIX = `https://github.com/${UPDATE_GUARD_OWNER}/`
+
 /** 断网重试间隔 */
 export const UPDATE_RETRY_INTERVAL = 60 * 1000

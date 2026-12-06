@@ -3,9 +3,9 @@ import {
   Alert, Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { getSecret, setSecret } from '@/utils/nativeModules/secureStore'
+import { getSecret, setSecret, removeSecret } from '@/utils/nativeModules/secureStore'
 
-import { sha256 } from '@/utils/sha256'
+import { verifyAdminToken, authErrorText } from './adminAuth'
 import { rsaSign, rsaVerify } from '@/utils/rsa'
 import authzNative from '@/utils/nativeModules/authz'
 import {
@@ -24,8 +24,11 @@ const WHITELIST_FILE = AUTHZ_WHITELIST_FILE
 const BLACKLIST_FILE = AUTHZ_BLACKLIST_FILE
 const TOKEN_STORE_KEY = 'yieyu.admin.token'
 const SESSION_STORE_KEY = 'yieyu.admin.session'
+const VERIFIED_AT_KEY = 'yieyu.admin.verifiedAt'
+/** 校验必须在线的宽限期：超过这个时长且连不上 GitHub，就要求重新校验 */
+const OFFLINE_GRACE = 7 * 24 * 3600 * 1000
 
-const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> => new Promise((resolve, reject) => {
+const withTimeout = async <T,>(promise: Promise<T>, ms: number): Promise<T> => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { reject(new Error('网络超时')) }, ms)
   promise.then(
     (value) => { clearTimeout(timer); resolve(value) },
@@ -33,37 +36,16 @@ const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> => new Pro
   )
 })
 
-const ghFetch = async(token: string, path: string, init?: any) => withTimeout(fetch('https://api.github.com' + path, {
+const ghFetch = async(token: string, path: string, init?: RequestInit) => withTimeout(fetch('https://api.github.com' + path, {
   ...init,
   headers: {
     Authorization: 'token ' + token,
     Accept: 'application/vnd.github+json',
     'User-Agent': 'Yieyu-Admin',
-    ...(init && init.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
   },
 }), 12000)
 
-// 管理员口令的 sha256（源码里看不到明文）
-// 当前口令：ts1cf5@.  （结尾有一个点）
-const ADMIN_PASSWORD_HASH = '848cf308f3e9144dac507c141686ccc3adedaceb734390875bdac67057e9d94c'
-const LEGACY_PASSWORD_HASHES = [
-  'ee005e159819254a99c2b1587aae9c5405a34b5312879c639f0a44fba1327344',
-]
-
-const normalizePassword = (raw: string) => String(raw ?? '')
-  .replace(/[\uFF01-\uFF5E]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-  .replace(/\s+/g, '')
-  .replace(/[\u200B-\u200D\uFEFF]/g, '')
-  .replace(/[\u3002\uFF61]/g, '.')
-  .trim()
-
-const checkPassword = (raw: string): { ok: boolean, hash: string } => {
-  const normalized = normalizePassword(raw)
-  if (!normalized) return { ok: false, hash: '' }
-  const allowed = [ADMIN_PASSWORD_HASH, ...LEGACY_PASSWORD_HASHES]
-  if (allowed.includes(sha256(normalized))) return { ok: true, hash: sha256(normalized) }
-  return { ok: false, hash: sha256(normalized) }
-}
 
 const VALIDITY_OPTIONS = [
   { label: '1 天', days: 1 },
@@ -88,9 +70,10 @@ const maskKey = (key: string) => key.slice(0, 10) + '…' + key.slice(-4)
 const AdminApp = memo(() => {
   const [booted, setBooted] = useState(false)
   const [unlocked, setUnlocked] = useState(false)
-  const [password, setPassword] = useState('')
   const [showPwd, setShowPwd] = useState(false)
   const [loginError, setLoginError] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authNotice, setAuthNotice] = useState('')
 
   const [deviceCode, setDeviceCode] = useState('')
   const [days, setDays] = useState(30)
@@ -118,15 +101,34 @@ const AdminApp = memo(() => {
     void (async() => {
       try {
         // 老版本把 Token 明文存在 AsyncStorage：升级后立刻抹掉，别留一份明文在原地
-        const legacy = await AsyncStorage.getItem(LEGACY_TOKEN_STORE_KEY).catch(() => null)
-        if (legacy) await AsyncStorage.removeItem(LEGACY_TOKEN_STORE_KEY).catch(() => {})
-        const [session, savedToken] = await Promise.all([
+        const legacy: string | null = await AsyncStorage.getItem(TOKEN_STORE_KEY).catch(() => null)
+        if (legacy) await AsyncStorage.removeItem(TOKEN_STORE_KEY).catch(() => {})
+        const [session, savedToken, verifiedAtRaw] = await Promise.all([
           AsyncStorage.getItem(SESSION_STORE_KEY),
           getSecret(TOKEN_STORE_KEY),
+          AsyncStorage.getItem(VERIFIED_AT_KEY),
         ])
+        if (!alive || !savedToken) return
+        setToken(savedToken)
+        setTokenSaved(true)
+        // 服务端校验：能不能进由 GitHub 的权限判定说了算
+        const result = await verifyAdminToken(savedToken)
         if (!alive) return
-        if (savedToken) { setToken(savedToken); setTokenSaved(true) }
-        if (session === '1') setUnlocked(true)
+        if (result.ok) {
+          setUnlocked(true)
+          void AsyncStorage.setItem(SESSION_STORE_KEY, '1')
+          void AsyncStorage.setItem(VERIFIED_AT_KEY, String(Date.now()))
+          return
+        }
+        const verifiedAt = Number(verifiedAtRaw) || 0
+        const graceOk = session === '1' && verifiedAt > 0 && Date.now() - verifiedAt < OFFLINE_GRACE
+        if (result.reason === 'network' && graceOk) {
+          // 断网时允许进入，但写操作本来就会在 GitHub 侧失败
+          setUnlocked(true)
+          setAuthNotice('离线：本次没能和 GitHub 复验，写操作会失败')
+          return
+        }
+        setLoginError(authErrorText(result))
       } catch {
         // 读不到就回退到登录页
       } finally {
@@ -136,22 +138,28 @@ const AdminApp = memo(() => {
     return () => { alive = false }
   }, [])
 
-  const handleLogin = useCallback(() => {
-    const result = checkPassword(password)
-    if (result.ok) {
+  const handleLogin = useCallback(async() => {
+    const value = token.trim()
+    if (!value) { setLoginError('请先粘贴 GitHub 令牌'); return }
+    setAuthBusy(true)
+    setLoginError('')
+    try {
+      // 认证发生在 GitHub 服务端：只认对名单仓库有写权限的 fine-grained token
+      const result = await verifyAdminToken(value)
+      if (!result.ok) { setLoginError(authErrorText(result)); return }
+      const saved = await setSecret(TOKEN_STORE_KEY, value)
+      setTokenSaved(saved.persisted)
+      if (!saved.persisted) setAuthNotice('令牌只在本机内存生效（系统 Keystore 不可用）')
+      await AsyncStorage.setItem(SESSION_STORE_KEY, '1')
+      await AsyncStorage.setItem(VERIFIED_AT_KEY, String(Date.now()))
       setUnlocked(true)
-      setLoginError('')
-      setPassword('')
-      AsyncStorage.setItem(SESSION_STORE_KEY, '1').catch(() => {})
-    } else {
-      setLoginError(password.trim()
-        ? `口令不正确（校验 ${result.hash.slice(0, 8)}…）`
-        : '请输入口令')
+    } finally {
+      setAuthBusy(false)
     }
-  }, [password])
+  }, [token])
 
   const handleLogout = useCallback(() => {
-    Alert.alert('退出登录', '下次打开需要重新输入口令。', [
+    Alert.alert('退出登录', '会从本机清除令牌，下次进入需要重新粘贴并校验。', [
       { text: '取消', style: 'cancel' },
       {
         text: '退出',
@@ -160,7 +168,12 @@ const AdminApp = memo(() => {
           setUnlocked(false)
           setOfflineAuth('')
           setTip('')
+          setAuthNotice('')
+          setToken('')
+          setTokenSaved(false)
           AsyncStorage.removeItem(SESSION_STORE_KEY).catch(() => {})
+          AsyncStorage.removeItem(VERIFIED_AT_KEY).catch(() => {})
+          removeSecret(TOKEN_STORE_KEY).catch(() => {})
         },
       },
     ])
@@ -169,13 +182,16 @@ const AdminApp = memo(() => {
   // ---------------------------------------------------------------- 云端文件
 
   const persistToken = useCallback(async() => {
-    const result = await setSecret(TOKEN_STORE_KEY, token.trim())
-    setTokenSaved(true)
-    if (result.persisted) {
-      Alert.alert('已保存', 'Token 已用系统 Keystore 硬件加密保存，不会写进 APK、也不再是明文。')
-    } else {
-      Alert.alert('只在本机内存生效', `${result.reason ?? '硬件加密不可用'}\n\n关闭应用后需要重新粘贴 Token。`)
-    }
+    const value = token.trim()
+    if (!value) { Alert.alert('令牌为空', '请粘贴 GitHub 令牌'); return }
+    const result = await verifyAdminToken(value)
+    if (!result.ok) { Alert.alert('校验失败', authErrorText(result)); return }
+    const saved = await setSecret(TOKEN_STORE_KEY, value)
+    setTokenSaved(saved.persisted)
+    await AsyncStorage.setItem(VERIFIED_AT_KEY, String(Date.now()))
+    Alert.alert('已校验', saved.persisted
+      ? '令牌已通过 GitHub 校验，并用系统 Keystore 加密保存。'
+      : `令牌已通过校验，但只能留在这块内存：${saved.reason ?? '硬件加密不可用'}`)
   }, [token])
 
   /**
@@ -266,11 +282,11 @@ const AdminApp = memo(() => {
         loadFile(WHITELIST_FILE, true).catch(() => null),
         loadFile(BLACKLIST_FILE, true).catch(() => null),
       ])
-      const whiteDevices = Array.isArray(white?.json?.devices) ? white!.json.devices as WhitelistEntry[] : []
+      const whiteDevices = Array.isArray(white?.json?.devices) ? white.json.devices as WhitelistEntry[] : []
       setDevices(whiteDevices.filter(item => item && typeof item.k === 'string'))
-      setBanned(Array.isArray(black?.json?.keys) ? black!.json.keys as string[] : [])
-      setBannedQQ(Array.isArray(black?.json?.qkeys) ? black!.json.qkeys as string[] : [])
-      setListTip(`白名单 ${whiteDevices.length} 台 · 封禁设备 ${Array.isArray(black?.json?.keys) ? black!.json.keys.length : 0} 条 · 封禁 QQ ${Array.isArray(black?.json?.qkeys) ? black!.json.qkeys.length : 0} 个`)
+      setBanned(Array.isArray(black?.json?.keys) ? black.json.keys as string[] : [])
+      setBannedQQ(Array.isArray(black?.json?.qkeys) ? black.json.qkeys as string[] : [])
+      setListTip(`白名单 ${whiteDevices.length} 台 · 封禁设备 ${Array.isArray(black?.json?.keys) ? black.json.keys.length : 0} 条 · 封禁 QQ ${Array.isArray(black?.json?.qkeys) ? black.json.qkeys.length : 0} 个`)
     } catch (err: any) {
       setListTip('拉取失败：' + String(err?.message ?? err))
     }
@@ -302,7 +318,7 @@ const AdminApp = memo(() => {
       const key = await entryKeyOf(device)
       const current = await loadFile(WHITELIST_FILE)
       const list: WhitelistEntry[] = Array.isArray(current?.json?.devices)
-        ? (current!.json.devices as WhitelistEntry[]).filter(item => item && item.k !== key)
+        ? (current.json.devices as WhitelistEntry[]).filter(item => item && item.k !== key)
         : []
       const exp = effectiveDays > 0 ? new Date(Date.now() + effectiveDays * 86400000).toISOString() : null
       const qqValue = normalizeCode(qqInput)
@@ -330,26 +346,6 @@ const AdminApp = memo(() => {
     }
   }, [entryKeyOf, effectiveDays, loadFile, qqInput, qqKeyOf, validateInput, writeFile])
 
-  const removeDevice = useCallback(async(code: string) => {
-    setBusy(true)
-    setTip('正在移除…')
-    try {
-      const key = await entryKeyOf(code)
-      const current = await loadFile(WHITELIST_FILE)
-      const list: WhitelistEntry[] = Array.isArray(current?.json?.devices)
-        ? (current!.json.devices as WhitelistEntry[]).filter(item => item && item.k !== key)
-        : []
-      await writeFile(WHITELIST_FILE, { version: 1, updatedAt: new Date().toISOString(), devices: list }, current?.sha ?? null,
-        `authz: 移除 ${code.slice(0, 9)}…`)
-      setDevices(list)
-      setTip(`已移除 ${code}`)
-    } catch (err: any) {
-      setTip('移除失败：' + String(err?.message ?? err))
-    } finally {
-      setBusy(false)
-    }
-  }, [entryKeyOf, loadFile, writeFile])
-
   /** 按 QQ 移除授权：白名单里所有 qk 匹配的条目一起删（一个 QQ 可能有多台设备） */
   const removeByQQ = useCallback(async() => {
     const qqValue = normalizeCode(qqInput)
@@ -363,7 +359,7 @@ const AdminApp = memo(() => {
       const qk = await qqKeyOf(qqValue)
       const current = await loadFile(WHITELIST_FILE)
       const list: WhitelistEntry[] = Array.isArray(current?.json?.devices)
-        ? (current!.json.devices as WhitelistEntry[]).filter(item => item && item.qk !== qk)
+        ? (current.json.devices as WhitelistEntry[]).filter(item => item && item.qk !== qk)
         : []
       await writeFile(WHITELIST_FILE, { version: 1, updatedAt: new Date().toISOString(), devices: list }, current?.sha ?? null,
         `authz: 移除 QQ ${maskQQ(qqValue)} 的授权`)
@@ -390,27 +386,6 @@ const AdminApp = memo(() => {
 
   // ---------------------------------------------------------------- 黑名单
 
-  const setBannedState = useCallback(async(device: string, ban: boolean) => {
-    setBusy(true)
-    setTip(ban ? '正在封禁…' : '正在解封…')
-    try {
-      const key = await entryKeyOf(device)
-      const current = await loadFile(BLACKLIST_FILE)
-      const keys: string[] = Array.isArray(current?.json?.keys) ? current!.json.keys as string[] : []
-      const next = ban
-        ? (keys.includes(key) ? keys : [...keys, key])
-        : keys.filter(item => item !== key)
-      await writeFile(BLACKLIST_FILE, { version: 1, updatedAt: new Date().toISOString(), keys: next }, current?.sha ?? null,
-        ban ? `authz: 封禁 ${device.slice(0, 9)}…` : `authz: 解封 ${device.slice(0, 9)}…`)
-      setBanned(next)
-      setTip(ban ? `已封禁 ${device}` : `已解封 ${device}`)
-    } catch (err: any) {
-      setTip('写入黑名单失败：' + String(err?.message ?? err))
-    } finally {
-      setBusy(false)
-    }
-  }, [entryKeyOf, loadFile, writeFile])
-
   /** 按 QQ 封禁：写 blacklist.qkeys；同时把这个 QQ 对应的设备条目也拉黑 */
   const banByQQ = useCallback(async(ban: boolean) => {
     const qqValue = normalizeCode(qqInput)
@@ -423,12 +398,12 @@ const AdminApp = memo(() => {
     try {
       const qk = await qqKeyOf(qqValue)
       const black = await loadFile(BLACKLIST_FILE)
-      const keys: string[] = Array.isArray(black?.json?.keys) ? black!.json.keys as string[] : []
-      const qkeys: string[] = Array.isArray(black?.json?.qkeys) ? black!.json.qkeys as string[] : []
+      const keys: string[] = Array.isArray(black?.json?.keys) ? black.json.keys as string[] : []
+      const qkeys: string[] = Array.isArray(black?.json?.qkeys) ? black.json.qkeys as string[] : []
       // 顺手把这个 QQ 名下的设备条目也封掉（老客户端只认 keys）
       const white = await loadFile(WHITELIST_FILE)
       const matchedKeys: string[] = Array.isArray(white?.json?.devices)
-        ? (white!.json.devices as WhitelistEntry[]).filter(item => item && item.qk === qk).map(item => item.k)
+        ? (white.json.devices as WhitelistEntry[]).filter(item => item && item.qk === qk).map(item => item.k)
         : []
       const nextQ = ban
         ? (qkeys.includes(qk) ? qkeys : [...qkeys, qk])
@@ -491,7 +466,7 @@ const AdminApp = memo(() => {
       const qk = await qqKeyOf(request.qq)
       const current = await loadFile(WHITELIST_FILE)
       const list: WhitelistEntry[] = Array.isArray(current?.json?.devices)
-        ? (current!.json.devices as WhitelistEntry[]).filter(item => item && item.k !== key)
+        ? (current.json.devices as WhitelistEntry[]).filter(item => item && item.k !== key)
         : []
       const entry: WhitelistEntry = {
         k: key,
@@ -522,7 +497,7 @@ const AdminApp = memo(() => {
     if (!request) return
     Alert.alert('拒绝并封禁', `确定封禁 QQ ${maskQQ(request.qq)}？换设备也无法使用。`, [
       { text: '取消', style: 'cancel' },
-      { text: '拒绝并封禁', style: 'destructive', onPress: () => { setQQInput(request.qq); void banByQQ(true).then(() => setRequest(null)) } },
+      { text: '拒绝并封禁', style: 'destructive', onPress: () => { setQQInput(request.qq); void banByQQ(true).then(() => { setRequest(null) }) } },
     ])
   }, [banByQQ, request])
 
@@ -533,30 +508,19 @@ const AdminApp = memo(() => {
     try {
       const current = await loadFile(WHITELIST_FILE)
       const list: WhitelistEntry[] = Array.isArray(current?.json?.devices)
-        ? (current!.json.devices as WhitelistEntry[]).map(item => item && item.k === entry.k ? { ...item, status: 'approved' as const, exp: item.exp ?? durationExp() } : item)
+        ? (current.json.devices as WhitelistEntry[]).map(item => item && item.k === entry.k ? { ...item, status: 'approved' as const, exp: item.exp ?? durationExp() } : item)
         : []
+      const label = entry.qq?.length ? entry.qq : entry.k.slice(0, 8)
       await writeFile(WHITELIST_FILE, { version: 1, updatedAt: new Date().toISOString(), devices: list }, current?.sha ?? null,
-        `authz: 审核通过 ${entry.qq || entry.k.slice(0, 8)}`)
+        `authz: 审核通过 ${label}`)
       setDevices(list)
-      setTip(`已通过 ${entry.qq || entry.k.slice(0, 8)}`)
+      setTip(`已通过 ${label}`)
     } catch (err: any) {
       setTip('通过失败：' + String(err?.message ?? err))
     } finally {
       setRequestBusy(false)
     }
   }, [durationExp, loadFile, writeFile])
-
-  const handleBan = useCallback(() => {
-    const device = validateInput()
-    if (!device) return
-    void setBannedState(device, true)
-  }, [setBannedState, validateInput])
-
-  const handleUnban = useCallback(() => {
-    const device = validateInput()
-    if (!device) return
-    void setBannedState(device, false)
-  }, [setBannedState, validateInput])
 
   // ---------------------------------------------------------------- 离线授权串
 
@@ -597,31 +561,34 @@ const AdminApp = memo(() => {
       <SafeAreaView style={styles.page}>
         <ScrollView contentContainerStyle={styles.loginWrap} keyboardShouldPersistTaps="handled">
           <Text style={styles.brandTitle}>Yieyu Admin</Text>
-          <Text style={styles.brandSub}>设备授权工具 · 需口令登录</Text>
+          <Text style={styles.brandSub}>设备授权工具 · 凭 GitHub 令牌进入</Text>
 
           <View style={styles.inputBox}>
             <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="请输入管理员口令"
+              value={token}
+              onChangeText={setToken}
+              placeholder="github_pat_…（只授权名单仓库）"
               placeholderTextColor="#5a6270"
               secureTextEntry={!showPwd}
               autoCapitalize="none"
               autoCorrect={false}
-              onSubmitEditing={handleLogin}
+              onSubmitEditing={() => { void handleLogin() }}
               style={styles.input}
             />
           </View>
-          <Pressable onPress={() => setShowPwd(v => !v)} style={({ pressed }) => [styles.eyeBtn, pressed && styles.pressed]}>
-            <Text style={styles.eyeText}>{showPwd ? '隐藏口令' : '显示口令'}</Text>
+          <Pressable onPress={() => { setShowPwd(v => !v) }} style={({ pressed }) => [styles.eyeBtn, pressed && styles.pressed]}>
+            <Text style={styles.eyeText}>{showPwd ? '隐藏令牌' : '显示令牌'}</Text>
           </Pressable>
           {loginError ? <Text style={styles.error}>{loginError}</Text> : null}
 
-          <Pressable onPress={handleLogin} style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
-            <Text style={styles.primaryText}>进入</Text>
+          <Pressable onPress={() => { void handleLogin() }} style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
+            <Text style={styles.primaryText}>{authBusy ? '校验中…' : '校验并进入'}</Text>
           </Pressable>
 
-          <Text style={styles.hint}>登录一次后会记住登录状态，重开无需再输口令（可在主界面「退出登录」）。</Text>
+          <Text style={styles.hint}>
+            校验由 GitHub 服务端完成：只认对 {REPO} 有写权限的 fine-grained token。
+            令牌用系统 Keystore 加密保存，不进 APK、不进 AsyncStorage。
+          </Text>
 
           <View style={styles.dangerBox}>
             <Text style={styles.dangerTitle}>⚠️ 私钥所在，严禁外传</Text>
@@ -646,6 +613,12 @@ const AdminApp = memo(() => {
             <Text style={styles.logoutText}>退出登录</Text>
           </Pressable>
         </View>
+
+        {authNotice ? (
+          <View style={styles.dangerBox}>
+            <Text style={styles.dangerTitle}>⚠️ {authNotice}</Text>
+          </View>
+        ) : null}
 
         <View style={styles.dangerBox}>
           <Text style={styles.dangerTitle}>⚠️ 严禁外传</Text>
@@ -702,7 +675,7 @@ const AdminApp = memo(() => {
                 style={styles.input}
               />
             </View>
-          )
+            )
           : null}
 
         <Pressable onPress={() => { void handleAuthorize() }} style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
@@ -731,7 +704,7 @@ const AdminApp = memo(() => {
                 用户在客户端授权页「换手机 / 没网」里粘贴一次，验证指纹后即绑定；同一串只能在本机设备码上生效。
               </Text>
             </View>
-          )
+            )
           : null}
 
         <View style={{ marginTop: 30, borderTopWidth: 1, borderTopColor: '#2b303b', paddingTop: 20 }}>
@@ -776,7 +749,7 @@ const AdminApp = memo(() => {
                   </Pressable>
                 </View>
               </View>
-            )
+              )
             : null}
         </View>
 
@@ -791,7 +764,7 @@ const AdminApp = memo(() => {
             <TextInput
               value={token}
               onChangeText={setToken}
-              placeholder={tokenSaved ? '已保存，可覆盖' : 'ghp_xxx（需要 repo 写权限）'}
+              placeholder={tokenSaved ? '已保存，可覆盖' : 'github_pat_…（只授权名单仓库）'}
               placeholderTextColor="#5a6270"
               autoCapitalize="none"
               secureTextEntry
@@ -799,7 +772,7 @@ const AdminApp = memo(() => {
             />
           </View>
           <Pressable onPress={() => { void persistToken() }} style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}>
-            <Text style={styles.secondaryText}>{tokenSaved ? '更新 Token' : '保存 Token'}</Text>
+            <Text style={styles.secondaryText}>{tokenSaved ? '更新并重新校验' : '保存并校验'}</Text>
           </Pressable>
 
           <View style={{ flexDirection: 'row', marginTop: 10 }}>
@@ -830,13 +803,13 @@ const AdminApp = memo(() => {
                         <Pressable onPress={() => { void approveEntry(item) }} style={({ pressed }) => [styles.banDelBtn, pressed && styles.pressed]}>
                           <Text style={styles.banDelText}>待审核 · 点通过</Text>
                         </Pressable>
-                      )
+                        )
                       : <Text style={styles.banExp}>{item.exp ? item.exp.slice(0, 10) : '永久'}</Text>}
                   </View>
                 ))}
                 {devices.length > 15 ? <Text style={styles.hint}>仅显示最新 15 台，共 {devices.length} 台</Text> : null}
               </View>
-            )}
+              )}
 
           <Text style={styles.label}>黑名单（设备 {banned.length} 条 · QQ {bannedQQ.length} 个）</Text>
           {banned.length === 0
@@ -847,7 +820,7 @@ const AdminApp = memo(() => {
                   <Text key={key} selectable style={styles.banHash}>{maskKey(key)}</Text>
                 ))}
               </View>
-            )}
+              )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -865,8 +838,12 @@ const styles = StyleSheet.create({
   brandSub: { fontSize: 12, color: '#8b93a1', marginTop: 6 },
   label: { color: '#c9d1d9', fontSize: 13, marginTop: 22, marginBottom: 8 },
   inputBox: {
-    backgroundColor: '#1c1f26', borderRadius: 10, paddingHorizontal: 12,
-    borderWidth: 1, borderColor: '#2b303b', marginTop: 8,
+    backgroundColor: '#1c1f26',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: '#2b303b',
+    marginTop: 8,
   },
   input: { color: '#fff', fontSize: 15, paddingVertical: 12 },
   hint: { color: '#6b7280', fontSize: 11, lineHeight: 17, marginTop: 8 },
@@ -875,8 +852,14 @@ const styles = StyleSheet.create({
   eyeText: { color: '#8b93a1', fontSize: 12 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap' },
   chip: {
-    paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, marginRight: 8, marginBottom: 8,
-    backgroundColor: '#1c1f26', borderWidth: 1, borderColor: '#2b303b',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 20,
+    marginRight: 8,
+    marginBottom: 8,
+    backgroundColor: '#1c1f26',
+    borderWidth: 1,
+    borderColor: '#2b303b',
   },
   chipActive: { backgroundColor: '#2f81f7', borderColor: '#2f81f7' },
   chipText: { color: '#9aa4b2', fontSize: 13 },
@@ -896,8 +879,12 @@ const styles = StyleSheet.create({
   cardBox: { backgroundColor: '#0d1117', borderRadius: 10, borderWidth: 1, borderColor: '#2b303b', padding: 14 },
   offlineText: { color: '#7ee787', fontSize: 11, lineHeight: 17, fontFamily: 'monospace' },
   dangerBox: {
-    marginTop: 20, padding: 12, borderRadius: 10,
-    backgroundColor: 'rgba(255,59,48,0.10)', borderWidth: 1, borderColor: '#ff3b30',
+    marginTop: 20,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,59,48,0.10)',
+    borderWidth: 1,
+    borderColor: '#ff3b30',
   },
   dangerTitle: { color: '#ff3b30', fontSize: 13, fontWeight: '800' },
   dangerText: { color: '#ff7b72', fontSize: 11, marginTop: 4, lineHeight: 17 },

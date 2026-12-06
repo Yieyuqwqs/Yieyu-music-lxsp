@@ -377,7 +377,7 @@ export const evaluate = (input: EvaluateInput, now = Date.now()): EvaluateResult
   if (input.banned) return result('banned', '本机授权已被封禁，请联系管理员', null, now)
   if (input.qqBanned) return result('banned', '绑定的 QQ 已被封禁，换设备也无法使用', null, now)
   if (input.clockSkew) return result('tampered', '检测到系统时间被调回，请校准时间后重试', null, now)
-  if (!input.biometricOk) return result('no_biometric', input.biometricMessage || '本机没有可用的指纹，请先在系统设置里录入', null, now)
+  if (!input.biometricOk) return result('no_biometric', input.biometricMessage ?? '本机没有可用的指纹，请先在系统设置里录入', null, now)
 
   const tokenExp = input.token?.exp ?? null
   const entryExp = input.entry?.exp ?? null

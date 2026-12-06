@@ -27,7 +27,7 @@ export const avatarUrlOf = (qq: string) => AVATAR.replace('{qq}', encodeURICompo
 
 const withTimeout = async(url: string): Promise<string> => {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT)
+  const timer = setTimeout(() => { controller.abort() }, TIMEOUT)
   try {
     const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: controller.signal })
     if (!res.ok) throw new Error('HTTP ' + res.status)

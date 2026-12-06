@@ -71,7 +71,7 @@ export class SourceEngine {
   private options: EngineInitOptions = { endpoints: [] }
   private inited = false
   /** 端点形态缓存：key = baseUrl|token，10 分钟内复用，避免每次重连都重新探测 */
-  private detections = new Map<string, { detection: Detection, expireAt: number }>()
+  private readonly detections = new Map<string, { detection: Detection, expireAt: number }>()
   private version = 1
 
   get isInited(): boolean {
@@ -88,7 +88,7 @@ export class SourceEngine {
     // 实测（每端点 300ms、2 个端点）：串行 604ms → 并行 ~305ms。
     // Promise.all 保序，所以 priority = index * 10 的含义不变。
     const perEndpoint = await Promise.all(
-      options.endpoints.map((endpoint, index) => this.initOneEndpoint(endpoint, index, options, log)),
+      options.endpoints.map(async(endpoint, index) => this.initOneEndpoint(endpoint, index, options, log)),
     )
     for (const item of perEndpoint) {
       if (item.status) endpoints.push(item.status)
@@ -298,6 +298,7 @@ export class SourceEngine {
    * 它们现在全部走统一的 resolver，不再有「脚本 / 内置」两套逻辑。
    */
   apis(source: LX.Source): Record<string, unknown> {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- 下面返回的对象要在回调里长期持有引擎实例
     const engineRef = this
     /**
      * 每个调用自带一个取消通道。
@@ -372,7 +373,7 @@ export class SourceEngine {
   }
 
   /** 搜索统一入口；返回旧 SearchResult 形状，界面零改动 */
-  async search(source: LX.Source, text: string, page: number, limit: number): Promise<{ list: Record<string, unknown>[], total: number, allPage: number, limit: number, source: LX.Source }> {
+  async search(source: LX.Source, text: string, page: number, limit: number): Promise<{ list: Array<Record<string, unknown>>, total: number, allPage: number, limit: number, source: LX.Source }> {
     const result = await this.resolver.search(source, text, page, limit)
     const items = result.value.items.map(item => toLegacyMusicItem(source, item, result.provider.qualities))
     return {
@@ -447,7 +448,8 @@ export const parseEndpoints = (raw: string | undefined | null, fallbackToken?: s
     if (!entry) continue
     const [url, token] = entry.split('|').map(part => part.trim())
     if (!url || !/^https?:\/\//i.test(url)) continue
-    const resolvedToken = token || fallbackToken || null
+    // token 缺省（端点只写了 url）或为空串时，都要回退到公共 token
+    const resolvedToken = (token !== undefined && token !== '') ? token : (fallbackToken ?? null)
     const dedupeKey = `${normalizeBaseUrl(url)}|${resolvedToken ?? ''}`
     if (seen.has(dedupeKey)) continue
     seen.add(dedupeKey)

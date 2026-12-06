@@ -83,6 +83,23 @@ jobs:
             exit 1
           fi
 
+      - name: Report APK size breakdown
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd android/app/build/outputs/apk/release
+          echo "### APK 体积" >> $GITHUB_STEP_SUMMARY
+          echo "| 文件 | 体积 |" >> $GITHUB_STEP_SUMMARY
+          echo "| --- | --- |" >> $GITHUB_STEP_SUMMARY
+          for f in *.apk; do
+            sz=$(stat -c%s "$f")
+            echo "| $f | $((sz/1024/1024)).$((sz%1048576/104857)) MB |" >> $GITHUB_STEP_SUMMARY
+          done
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**最大文件贡献：**" >> $GITHUB_STEP_SUMMARY
+          echo "```" >> $GITHUB_STEP_SUMMARY
+          unzip -l "$(ls -S *.apk | head -1)" | sort -k1 -n -r | head -15 >> $GITHUB_STEP_SUMMARY
+          echo "```" >> $GITHUB_STEP_SUMMARY
       - name: Publish client APKs to Release
         shell: bash
         env:
@@ -144,6 +161,8 @@ jobs:
           PUBLIC_REPO: Yieyuqwqs/Yieyu-Update
           # 过渡期：软发布（不强制老版本升级）。等存量用户基本换到 Aurora-64 之后再关掉
           SOFT_RELEASE: '1'
+          # 清单签名私钥（PKCS#8 PEM 的 base64）。缺失时脚本会直接失败，不会发出未签名清单
+          UPDATE_SIGNING_KEY_B64: ${{ secrets.UPDATE_SIGNING_KEY_B64 }}
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN}" ]; then

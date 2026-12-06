@@ -73,7 +73,6 @@ export default memo(({ onShowLyricPage }: { onShowLyricPage?: () => void }) => {
   const lines = useLrcSet()
   const isLove = useMusicExistsList(LOVE_LIST, (playMusicInfo.musicInfo ?? { id: '' }) as LX.Music.MusicInfo)
   const t = useI18n()
-  const theme = useTheme()
 
   const recordSize = Math.min(260, winWidth * 0.66)
   const artSize = recordSize - 30

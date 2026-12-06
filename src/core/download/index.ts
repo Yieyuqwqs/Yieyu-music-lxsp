@@ -105,6 +105,7 @@ export const getSaveDir = async(): Promise<string> => {
   if (customDir) {
     const check = await isDirWritable(customDir)
     if (check.ok) {
+      // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
       saveDir = customDir
       saveDirNotice = ''
       downloadAction.setSaveDir(customDir)
@@ -141,6 +142,7 @@ export const getSaveDir = async(): Promise<string> => {
   const fallback = `${RNFS.DocumentDirectoryPath}/Music`
   const mkdirError = await ensureDir(fallback)
   if (mkdirError) failures.push(`应用私有目录 ${fallback}（${mkdirError}）`)
+  // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
   saveDir = fallback
   saveDirNotice = failures.length ? failures.join('；') : ''
   downloadAction.setSaveDir(fallback)
@@ -414,6 +416,7 @@ export const addTasks = async(musicInfos: LX.Music.MusicInfoOnline[], qualitySet
       speed: '',
       qualitySetting,
       metadata: {
+        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- 下载任务的 meta 与在线曲目结构不完全一致，这里只借用类型做展示
         musicInfo: {
           ...musicInfo,
           meta: { ...musicInfo.meta },

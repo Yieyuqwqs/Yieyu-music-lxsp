@@ -6,28 +6,23 @@
  */
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
-import { play, pause } from '@/core/player/player'
+import { play, pause, loadMusicMeta, playListById, setMusicUrl } from '@/core/player/player'
 import { setCurrentTime, setPlaybackRate } from '@/plugins/player/utils'
-import { setPlayMusicInfo } from '@/core/player/playInfo'
+import { setPlayMusicInfo, getList } from '@/core/player/playInfo'
 import TrackPlayer from 'react-native-track-player'
 import { ListenTogetherClient } from './client'
 import { P2PRoom, makeRoomId } from './p2p-room'
-import { monotonicMs, primeClock } from '@/utils/nativeModules/clockrt'
+import { primeClock } from '@/utils/nativeModules/clockrt'
 import { isDirectAvailable } from '@/utils/nativeModules/p2p'
-import { cancelNative, pushAnchor, scheduleNative, startSyncPump, syncClear, syncPlayheadMs, isSyncEngineAvailable } from '@/utils/nativeModules/syncEngine'
-import { playheadAt } from './playhead'
+import { pushAnchor, scheduleNative, startSyncPump, syncClear, syncPlayheadMs, isSyncEngineAvailable } from '@/utils/nativeModules/syncEngine'
 import { getResolvedUrl, getLastResolvedUrl, isDeadUrl, rememberDeadUrl, rememberResolvedUrl } from './resolved-url'
-import { getMusicUrl } from '@/core/music'
 import { setPlayerHooks } from '@/core/player/hooks'
-import { getList } from '@/core/player/playInfo'
-import { loadMusicMeta, playListById, setMusicUrl } from '@/core/player/player'
 import { sourceEngine } from '@/core/source'
 import musicSdk from '@/utils/musicSdk'
 import { toNewMusicInfo } from '@/utils'
 import { pickBestTrack, stableKeyOfMusicInfo } from './track-map'
-import type { TrackRef } from './protocol'
+import type { TrackRef, JoinResult, RoomState } from './protocol'
 import { RoomSession, type PlayerAdapter } from './room'
-import type { JoinResult, RoomState } from './protocol'
 import { reportError } from '@/core/listen-together/errors'
 import { logMediaProbe } from '@/core/listen-together/telemetry'
 
@@ -79,13 +74,24 @@ class ListenTogetherService {
   private clientBaseUrl = ''
   private session: RoomSession | null = null
   private status: RoomStatus = {
-    connected: false, roomId: null, role: null, memberId: null,
-    members: [], isPlaying: false, positionMs: 0, state: null, lastError: null, lastEvent: null,
-    queue: [], currentIndex: -1, nowPlaying: null,
+    connected: false,
+    roomId: null,
+    role: null,
+    memberId: null,
+    members: [],
+    isPlaying: false,
+    positionMs: 0,
+    state: null,
+    lastError: null,
+    lastEvent: null,
+    queue: [],
+    currentIndex: -1,
+    nowPlaying: null,
     transport: 'connecting',
     engine: { direct: false, sync: false, nativeClock: false },
   }
-  private listeners = new Set<(status: RoomStatus) => void>()
+
+  private readonly listeners = new Set<(status: RoomStatus) => void>()
 
   /** 探测原生能力（App 启动时调一次即可） */
   probeEngine(): void {
@@ -232,8 +238,8 @@ class ListenTogetherService {
       role,
       brokerUrl: this.brokerUrl(),
       altBrokerUrl: 'wss://broker-cn.emqx.io:8084/mqtt',
-      onConnected: () => this.update({ connected: true, lastError: null, roomId }),
-      onDisconnected: () => this.update({ connected: false }),
+      onConnected: () => { this.update({ connected: true, lastError: null, roomId }) },
+      onDisconnected: () => { this.update({ connected: false }) },
       onState: (state, serverNow) => {
         void primeClock()
         void pushAnchor(state.playback, serverNow)
@@ -263,11 +269,10 @@ class ListenTogetherService {
           },
         }
         roleHandlers[role]()
-
       },
-      onTransportChange: (info) => this.update({ transport: info.transport }),
-      onRejected: (requestType, reason) => this.update({ lastError: `请求被拒（${requestType}）：${reason}` }),
-      onError: (message) => this.update({ lastError: message }),
+      onTransportChange: (info) => { this.update({ transport: info.transport }) },
+      onRejected: (requestType, reason) => { this.update({ lastError: `请求被拒（${requestType}）：${reason}` }) },
+      onError: (message) => { this.update({ lastError: message }) },
     })
     this.p2p = room
     // 用适配器把 P2P 房间接进 RoomSession（成员侧靠它对齐播放器）
@@ -275,15 +280,15 @@ class ListenTogetherService {
       on: () => () => {},
       get isController() { return role === 'host' },
       playheadMs: () => room.playheadMs(),
-      play: () => room.command('PLAY'),
-      pause: () => room.command('PAUSE'),
-      seek: (positionMs: number) => room.command('SEEK', { positionMs }),
-      setTrack: (track: { stableKey: string }) => room.control('SET_TRACK', { track }),
-      setMode: (mode: string) => room.control('PLAYBACK_MODE', { mode }),
-      notifyTrackFinished: () => room.control('TRACK_FINISHED', { trackStableKey: room.currentState.playback.trackStableKey }),
-      requestPlay: () => room.request('REQUEST_PLAY'),
-      requestPause: () => room.request('REQUEST_PAUSE'),
-      requestSeek: (positionMs: number) => room.request('REQUEST_SEEK', { positionMs }),
+      play: () => { room.command('PLAY') },
+      pause: () => { room.command('PAUSE') },
+      seek: (positionMs: number) => { room.command('SEEK', { positionMs }) },
+      setTrack: (track: { stableKey: string }) => { room.control('SET_TRACK', { track }) },
+      setMode: (mode: string) => { room.control('PLAYBACK_MODE', { mode }) },
+      notifyTrackFinished: () => { room.control('TRACK_FINISHED', { trackStableKey: room.currentState.playback.trackStableKey }) },
+      requestPlay: () => { room.request('REQUEST_PLAY') },
+      requestPause: () => { room.request('REQUEST_PAUSE') },
+      requestSeek: (positionMs: number) => { room.request('REQUEST_SEEK', { positionMs }) },
     }
     this.session = new RoomSession({
       client: adapter as never,
@@ -433,7 +438,7 @@ class ListenTogetherService {
    * 顺序：当前列表里找 → 端点/内置搜索同名 → 都没有就只提示。
    */
   private lastSwitchAt = 0
-  private lastSwitchKey = ""
+  private lastSwitchKey = ''
 
   async switchToTrack(track: TrackRef): Promise<boolean> {
     // 重入闸门：同一首 2 秒内只允许切换一次。
@@ -441,7 +446,7 @@ class ListenTogetherService {
     const now = Date.now()
     const sameKey = track.stableKey === this.lastSwitchKey
     const tooSoon = now - this.lastSwitchAt < 2000
-    this.update({ lastEvent: `切歌请求：${track.name}（${sameKey && tooSoon ? "重复，已忽略" : "执行"}）` })
+    this.update({ lastEvent: `切歌请求：${track.name}（${sameKey && tooSoon ? '重复，已忽略' : '执行'}）` })
     if (sameKey && tooSoon) return false
     this.lastSwitchAt = now
     this.lastSwitchKey = track.stableKey
@@ -477,8 +482,9 @@ class ListenTogetherService {
 
       const deadUrl = isDeadUrl(track.stableKey)
       deadUrl && this.update({ lastEvent: `直链已判定失效，跳过：${track.name}` })
-      if (track.url && !deadUrl && /^https?:\/\//i.test(track.url)) {
-        const media = await this.probeMediaUrl(track.url)
+      const trackUrl: string | null = typeof track.url === 'string' ? track.url : null
+      if (trackUrl && !deadUrl && /^https?:\/\//i.test(trackUrl)) {
+        const media = await this.probeMediaUrl(trackUrl)
         media.ok || (() => {
           rememberDeadUrl(track.stableKey, media.status)
           reportError('room-url-dead', new Error(`http=${media.status} bytes=${media.bytes} type=${media.type}`))
@@ -488,7 +494,7 @@ class ListenTogetherService {
           })
         })()
         if (!media.ok) return false
-        rememberResolvedUrl({ source: track.source, id: track.id, interval: null }, track.url)
+        rememberResolvedUrl({ source: track.source, id: track.id, interval: null }, trackUrl)
         return true
       }
 
@@ -591,11 +597,13 @@ class ListenTogetherService {
     }
     this.session?.notifyPlay()
   }
+
   pushPause(): void {
     if (this.session?.isApplyingRemote()) return
     if (this.p2p) { this.p2p.command('PAUSE'); return }
     this.session?.notifyPause()
   }
+
   pushSeek(positionMs?: number): void {
     if (this.session?.isApplyingRemote()) return
     if (this.p2p) {
@@ -608,6 +616,7 @@ class ListenTogetherService {
     }
     this.session?.notifySeek(positionMs)
   }
+
   pushTrack(): void {
     void this.pushTrackWithUrl()
   }
@@ -621,7 +630,7 @@ class ListenTogetherService {
    */
   private async probeMediaUrl(url: string): Promise<{ ok: boolean, status: number, bytes: number, type: string }> {
     const controller = typeof AbortController === 'function' ? new AbortController() : null
-    const timer = controller ? setTimeout(() => controller.abort(), 2500) : null
+    const timer = controller ? setTimeout(() => { controller.abort() }, 2500) : null
     try {
       const response = await fetch(url, {
         headers: { Range: 'bytes=0-1023' },
@@ -648,9 +657,9 @@ class ListenTogetherService {
     return this.client?.isController ?? false
   }
 
-  private startTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly startTimer: ReturnType<typeof setTimeout> | null = null
   /** 原生定时命令表：id → 要执行的回调 */
-  private scheduled = new Map<number, () => void>()
+  private readonly scheduled = new Map<number, () => void>()
   private nextCommandId = 1
   private stopSyncPump: (() => void) | null = null
 
@@ -681,9 +690,6 @@ class ListenTogetherService {
       }, Math.max(0, Math.round(delayMs)))
     }
   }
-
-
-
 
 
   /** 房间播放头（毫秒）：p2p 用房间时钟、http 用客户端时钟，UI 每秒取一次 */
@@ -753,14 +759,14 @@ class ListenTogetherService {
   private async pushQueueAdd(tracks: TrackRef[]): Promise<void> {
     const client = this.client
     if (!client) return
-    await client.setQueue([...this.status.queue, ...tracks], this.status.currentIndex).catch(() => {})
+    client.setQueue([...this.status.queue, ...tracks], this.status.currentIndex)
   }
 
   private async pushQueueRemove(stableKey: string): Promise<void> {
     const client = this.client
     if (!client) return
     const queue = this.status.queue.filter(track => track.stableKey !== stableKey)
-    await client.setQueue(queue, this.status.currentIndex).catch(() => {})
+    client.setQueue(queue, this.status.currentIndex)
   }
 
   /** 成员端：申请 */
@@ -768,6 +774,7 @@ class ListenTogetherService {
     if (this.p2p) { this.p2p.request('REQUEST_PLAY'); return }
     this.session?.requestPlay()
   }
+
   requestPause(): void {
     if (this.p2p) { this.p2p.request('REQUEST_PAUSE'); return }
     this.session?.requestPause()

@@ -58,7 +58,7 @@ const fetchWithTimeout = async(
   const controller = createAbortController()
   const merged: HttpRequestInit = { ...init, signal: controller?.signal ?? options.signal }
   if (options.signal && controller?.signal) {
-    options.signal.addEventListener?.('abort', () => controller.abort())
+    options.signal.addEventListener?.('abort', () => { controller.abort() })
   }
 
   let timer: ReturnType<typeof setTimeout> | null = null
