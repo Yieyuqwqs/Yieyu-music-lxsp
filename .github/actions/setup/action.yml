@@ -16,6 +16,14 @@ runs:
         java-version: '17'
         cache: gradle
 
+    # gradle wrapper 发行包不包含在 setup-java 的 gradle cache 里，不加这层每次构建都要重下 ~130MB
+    - name: Cache Gradle wrapper distribution
+      uses: actions/cache@v4
+      with:
+        path: ~/.gradle/wrapper/dists
+        key: gradle-wrapper-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+        restore-keys: |
+          gradle-wrapper-${{ runner.os }}-
     - name: Get npm cache directory
       id: npm-cache-dir
       shell: bash
