@@ -122,6 +122,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode verCode
         versionName verName
+        // 只为中英保留资源；其余语言来自各种 AndroidX 库，占体积且用不上
+        resourceConfigurations += ['zh', 'en']
     }
 
     splits {
@@ -129,7 +131,8 @@ android {
             reset()
             enable enableSeparateBuildPerCPUArchitecture
             universalApk true  // If true, also generate a universal APK
-            include (*reactNativeArchitectures())
+            // 真机只有 arm：x86/x86_64 只在模拟器上跑，通用包里白白多背十几 MB
+            include('armeabi-v7a', 'arm64-v8a')
         }
     }
     // 固定签名：优先用 CI 传入的 -P 参数（签名证书固定存在 Secrets），其次本地 keystore.properties
@@ -172,6 +175,7 @@ android {
                 signingConfig signingConfigs.debug
             }
             minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
     }
@@ -205,7 +209,7 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer:1.8.0'
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
-    implementation("com.facebook.react:flipper-integration")
+    debugImplementation("com.facebook.react:flipper-integration")
     // implementation "androidx.javascriptengine:javascriptengine:1.0.0-alpha07"
     // implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
 
