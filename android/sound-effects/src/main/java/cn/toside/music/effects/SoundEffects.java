@@ -6,7 +6,9 @@ import android.os.SystemClock;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.exoplayer.ExoPlayer;
+import java.io.BufferedInputStream;
 import java.io.InputStream;
+import java.util.zip.InflaterInputStream;
 import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -419,7 +421,11 @@ public final class SoundEffects {
                 // 小型变换保持单线程以降低音频回调抖动
                 ConcurrencyUtils.setNumberOfThreads(1);
                 if (!cachedSource.equals(current.source)) {
-                    try (InputStream input = context.getAssets().open("lx_sound_effects/" + current.source)) {
+                    try (InputStream raw = context.getAssets().open("lx_sound_effects/" + current.source)) {
+                        // .wavz = 原始 WAV 的 zlib 压缩（无损）：PCM 数据几乎不可压缩，但 IR 里大量静音段能压掉 65%
+                        InputStream input = current.source.endsWith(".wavz")
+                                ? new InflaterInputStream(new BufferedInputStream(raw))
+                                : raw;
                         cachedImpulse = WaveImpulse.read(input);
                         cachedSource = current.source;
                     }

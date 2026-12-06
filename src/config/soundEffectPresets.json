@@ -135,79 +135,79 @@
       "name": "telephone",
       "mainGain": 0,
       "sendGain": 3,
-      "source": "filter-telephone.wav"
+      "source": "filter-telephone.wavz"
     },
     {
       "name": "s2_r4_bd",
       "mainGain": 1.8,
       "sendGain": 0.9,
-      "source": "s2_r4_bd.wav"
+      "source": "s2_r4_bd.wavz"
     },
     {
       "name": "bright_hall",
       "mainGain": 0.8,
       "sendGain": 2.4,
-      "source": "bright-hall.wav"
+      "source": "bright-hall.wavz"
     },
     {
       "name": "cinema_diningroom",
       "mainGain": 0.6,
       "sendGain": 2.3,
-      "source": "cinema-diningroom.wav"
+      "source": "cinema-diningroom.wavz"
     },
     {
       "name": "dining_living_true_stereo",
       "mainGain": 0.6,
       "sendGain": 1.8,
-      "source": "dining-living-true-stereo.wav"
+      "source": "dining-living-true-stereo.wavz"
     },
     {
       "name": "living_bedroom_leveled",
       "mainGain": 0.6,
       "sendGain": 2.1,
-      "source": "living-bedroom-leveled.wav"
+      "source": "living-bedroom-leveled.wavz"
     },
     {
       "name": "spreader50_65ms",
       "mainGain": 1,
       "sendGain": 2.5,
-      "source": "spreader50-65ms.wav"
+      "source": "spreader50-65ms.wavz"
     },
     {
       "name": "s3_r1_bd",
       "mainGain": 1.8,
       "sendGain": 0.8,
-      "source": "s3_r1_bd.wav"
+      "source": "s3_r1_bd.wavz"
     },
     {
       "name": "matrix_1",
       "mainGain": 1.5,
       "sendGain": 0.9,
-      "source": "matrix-reverb1.wav"
+      "source": "matrix-reverb1.wavz"
     },
     {
       "name": "matrix_2",
       "mainGain": 1.3,
       "sendGain": 1,
-      "source": "matrix-reverb2.wav"
+      "source": "matrix-reverb2.wavz"
     },
     {
       "name": "cardiod_35_10_spread",
       "mainGain": 1.8,
       "sendGain": 0.6,
-      "source": "cardiod-35-10-spread.wav"
+      "source": "cardiod-35-10-spread.wavz"
     },
     {
       "name": "tim_omni_35_10_magnetic",
       "mainGain": 1,
       "sendGain": 0.2,
-      "source": "tim-omni-35-10-magnetic.wav"
+      "source": "tim-omni-35-10-magnetic.wavz"
     },
     {
       "name": "feedback_spring",
       "mainGain": 1.8,
       "sendGain": 0.8,
-      "source": "feedback-spring.wav"
+      "source": "feedback-spring.wavz"
     }
   ]
 }
