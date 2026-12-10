@@ -49,7 +49,7 @@ const bandCoef = (freq: number, sampleRate: number, gainDb: number): BandCoef | 
 
 /** 48 个取样点的总响应（dB）：只有非零段参与，31 段全平时几乎不耗时 */
 const responseOf = (gains: number[], sampleRate: number): number[] => {
-  const points: { c1: number, s1: number, c2: number, s2: number }[] = []
+  const points: Array<{ c1: number, s1: number, c2: number, s2: number }> = []
   for (let i = 0; i < POINTS; i++) {
     const f = F_MIN * Math.pow(F_MAX / F_MIN, i / (POINTS - 1))
     const w = 2 * Math.PI * f / sampleRate
@@ -91,7 +91,7 @@ export default ({ gains, sampleRate, onChange, onCommit }: SoundEffectEq31Props)
   const [draft, setDraft] = useState<number[] | null>(null)
   const [graph, setGraph] = useState({ w: 0, h: 0 })
   const [carWidth, setCarWidth] = useState(0)
-  const [focus, setFocus] = useState(-1)      // 已解锁的频段（-1 = 全部锁死）
+  const [focus, setFocus] = useState(-1) // 已解锁的频段（-1 = 全部锁死）
   const [dragging, setDragging] = useState(false)
   const [selected, setSelected] = useState(-1)
 
@@ -112,13 +112,13 @@ export default ({ gains, sampleRate, onChange, onCommit }: SoundEffectEq31Props)
   const curve = useMemo(() => responseOf(shown, sampleRate || 48000), [shown, sampleRate])
 
   const points = useMemo(() => {
-    if (graph.w <= 0 || graph.h <= 0) return [] as { x: number, y: number }[]
+    if (graph.w <= 0 || graph.h <= 0) return [] as Array<{ x: number, y: number }>
     return curve.map((db, i) => ({ x: (i / (POINTS - 1)) * graph.w, y: dbToY(db, graph.h) }))
   }, [curve, graph])
 
   const nodes = useMemo(() => {
-    if (graph.w <= 0 || graph.h <= 0) return [] as { index: number, x: number, y: number }[]
-    const list: { index: number, x: number, y: number }[] = []
+    if (graph.w <= 0 || graph.h <= 0) return [] as Array<{ index: number, x: number, y: number }>
+    const list: Array<{ index: number, x: number, y: number }> = []
     for (let i = 0; i < shown.length; i++) {
       if (Math.abs(shown[i]) < 0.5 && i !== focus && i !== selected) continue
       list.push({ index: i, x: freqToX(frequencies31[i], graph.w), y: dbToY(shown[i], graph.h) })
@@ -189,21 +189,21 @@ export default ({ gains, sampleRate, onChange, onCommit }: SoundEffectEq31Props)
   }
 
   const toolbar = (label: string, onPress: () => void, disabled = false, primary = false) => {
-    const accent = theme['c-primary'] as string
+    const accent = theme['c-primary']
     return (
       <Pressable key={label} disabled={disabled} onPress={onPress} style={{
         ...styles.toolBtn,
         opacity: disabled ? 0.35 : 1,
-        borderColor: primary ? accent : (theme['c-border-background'] as string),
-        backgroundColor: primary ? (theme['c-primary-alpha-100'] as string) : 'transparent',
+        borderColor: primary ? accent : (theme['c-border-background']),
+        backgroundColor: primary ? (theme['c-primary-alpha-100']) : 'transparent',
       }}>
-        <Text size={12} color={primary ? accent : (theme['c-font-label'] as string)}>{label}</Text>
+        <Text size={12} color={primary ? accent : (theme['c-font-label'])}>{label}</Text>
       </Pressable>
     )
   }
 
-  const accent = theme['c-primary'] as string
-  const lineColor = theme['c-border-background'] as string
+  const accent = theme['c-primary']
+  const lineColor = theme['c-border-background']
   const gridV = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
   const gridH = [12, 6, 0, -6, -12]
   const highlighted = focus >= 0 ? focus : selected
@@ -234,17 +234,27 @@ export default ({ gains, sampleRate, onChange, onCommit }: SoundEffectEq31Props)
           jumpTo(nearest)
         }}
       >
-        <View style={{ ...styles.graphBg, backgroundColor: theme['c-primary-alpha-900'] as string }} />
+        <View style={{ ...styles.graphBg, backgroundColor: theme['c-primary-alpha-900'] }} />
         {graph.w > 0 && gridH.map(db => (
           <View key={'h' + db} style={{
-            position: 'absolute', left: 0, right: 0, top: dbToY(db, graph.h),
-            height: db == 0 ? 1.5 : 1, backgroundColor: lineColor, opacity: db == 0 ? 0.9 : 0.32,
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: dbToY(db, graph.h),
+            height: db == 0 ? 1.5 : 1,
+            backgroundColor: lineColor,
+            opacity: db == 0 ? 0.9 : 0.32,
           }} />
         ))}
         {graph.w > 0 && gridV.map(f => (
           <View key={'v' + f} style={{
-            position: 'absolute', top: 0, bottom: 0, left: freqToX(f, graph.w),
-            width: 1, backgroundColor: lineColor, opacity: f == 1000 ? 0.5 : 0.2,
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: freqToX(f, graph.w),
+            width: 1,
+            backgroundColor: lineColor,
+            opacity: f == 1000 ? 0.5 : 0.2,
           }} />
         ))}
         {points.slice(0, -1).map((p, i) => {
@@ -253,8 +263,13 @@ export default ({ gains, sampleRate, onChange, onCommit }: SoundEffectEq31Props)
           const height = graph.h - cy
           if (height <= 0) return null
           return <View key={'f' + i} style={{
-            position: 'absolute', left: p.x, top: cy, width: Math.max(1, q.x - p.x + 0.4), height,
-            backgroundColor: accent, opacity: 0.1,
+            position: 'absolute',
+            left: p.x,
+            top: cy,
+            width: Math.max(1, q.x - p.x + 0.4),
+            height,
+            backgroundColor: accent,
+            opacity: 0.1,
           }} />
         })}
         {points.slice(0, -1).map((p, i) => {
@@ -265,27 +280,39 @@ export default ({ gains, sampleRate, onChange, onCommit }: SoundEffectEq31Props)
           if (len < 0.01) return null
           return (
             <View key={'l' + i} style={{
-              position: 'absolute', left: (p.x + q.x) / 2 - len / 2, top: (p.y + q.y) / 2 - 1.25,
-              width: len, height: 2.5, borderRadius: 1.25, backgroundColor: accent,
+              position: 'absolute',
+              left: (p.x + q.x) / 2 - len / 2,
+              top: (p.y + q.y) / 2 - 1.25,
+              width: len,
+              height: 2.5,
+              borderRadius: 1.25,
+              backgroundColor: accent,
               transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }],
             }} />
           )
         })}
         {highlighted >= 0 && graph.w > 0 && (
           <View style={{
-            position: 'absolute', top: 0, bottom: 0,
-            left: freqToX(frequencies31[highlighted], graph.w), width: 1,
-            backgroundColor: accent, opacity: 0.55,
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: freqToX(frequencies31[highlighted], graph.w),
+            width: 1,
+            backgroundColor: accent,
+            opacity: 0.55,
           }} />
         )}
         {nodes.map(node => (
           <View key={'n' + node.index} style={{
-            position: 'absolute', left: node.x - (node.index === highlighted ? 7 : 5),
+            position: 'absolute',
+            left: node.x - (node.index === highlighted ? 7 : 5),
             top: node.y - (node.index === highlighted ? 7 : 5),
             width: node.index === highlighted ? 14 : 10,
             height: node.index === highlighted ? 14 : 10,
-            borderRadius: 7, borderWidth: 2, borderColor: accent,
-            backgroundColor: node.index === highlighted ? accent : (theme['c-primary-alpha-900'] as string),
+            borderRadius: 7,
+            borderWidth: 2,
+            borderColor: accent,
+            backgroundColor: node.index === highlighted ? accent : (theme['c-primary-alpha-900']),
           }} />
         ))}
       </View>
@@ -347,8 +374,8 @@ export default ({ gains, sampleRate, onChange, onCommit }: SoundEffectEq31Props)
                   {...(unlocked ? pan.panHandlers : {})}
                   style={{
                     ...styles.card,
-                    borderColor: unlocked ? accent : (theme['c-border-background'] as string),
-                    backgroundColor: unlocked ? (theme['c-primary-alpha-100'] as string) : (theme['c-primary-alpha-900'] as string),
+                    borderColor: unlocked ? accent : (theme['c-border-background']),
+                    backgroundColor: unlocked ? (theme['c-primary-alpha-100']) : (theme['c-primary-alpha-900']),
                   }}
                 >
                   <Pressable
@@ -360,21 +387,38 @@ export default ({ gains, sampleRate, onChange, onCommit }: SoundEffectEq31Props)
                   >
                     <Text size={11} color={theme['c-font-label']} numberOfLines={1}>{formatFreq(frequencies31[index])}</Text>
                     <Text size={15} color={unlocked ? accent : undefined} style={styles.cardValue}>{`${value > 0 ? '+' : ''}${value.toFixed(1)}`}</Text>
-                    <View style={{ ...styles.track, width: trackW, backgroundColor: theme['c-primary-alpha-400'] as string }}>
+                    <View style={{ ...styles.track, width: trackW, backgroundColor: theme['c-primary-alpha-400'] }}>
                       {unlocked && <View style={{
-                        position: 'absolute', left: -5, right: -5, top: -6, bottom: -6, borderRadius: 10,
-                        backgroundColor: accent, opacity: 0.22,
+                        position: 'absolute',
+                        left: -5,
+                        right: -5,
+                        top: -6,
+                        bottom: -6,
+                        borderRadius: 10,
+                        backgroundColor: accent,
+                        opacity: 0.22,
                       }} />}
                       <View style={{
-                        position: 'absolute', left: fillLeft, width: fillWidth, top: 0, bottom: 0,
-                        borderRadius: 4, backgroundColor: accent, opacity: unlocked ? 1 : 0.6,
+                        position: 'absolute',
+                        left: fillLeft,
+                        width: fillWidth,
+                        top: 0,
+                        bottom: 0,
+                        borderRadius: 4,
+                        backgroundColor: accent,
+                        opacity: unlocked ? 1 : 0.6,
                       }} />
                       <View style={{ ...styles.centerTick, backgroundColor: lineColor }} />
                       <View style={{
-                        position: 'absolute', left: clamp(thumbLeft, -3, trackW - 11), top: -4,
-                        width: 14, height: 14, borderRadius: 7,
-                        borderWidth: 2, borderColor: unlocked ? accent : (theme['c-font-label'] as string),
-                        backgroundColor: unlocked ? accent : (theme['c-primary-alpha-900'] as string),
+                        position: 'absolute',
+                        left: clamp(thumbLeft, -3, trackW - 11),
+                        top: -4,
+                        width: 14,
+                        height: 14,
+                        borderRadius: 7,
+                        borderWidth: 2,
+                        borderColor: unlocked ? accent : (theme['c-font-label']),
+                        backgroundColor: unlocked ? accent : (theme['c-primary-alpha-900']),
                       }} />
                     </View>
                   </Pressable>

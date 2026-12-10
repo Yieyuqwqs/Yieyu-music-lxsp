@@ -72,7 +72,8 @@ const TaskItem = memo(({ task }: { task: LX.Download.ListItem }) => {
   const localPicPath = isCompleted && task.metadata.filePath
     ? `file://${task.metadata.filePath.replace(/\.[^.]+$/, '.jpg')}`
     : null
-  const picUrl = musicInfo.meta?.picUrl || localPicPath
+  const metaPicUrl = musicInfo.meta?.picUrl
+  const picUrl = metaPicUrl?.length ? metaPicUrl : localPicPath
   const widthAnim = useRef(new Animated.Value(progress)).current
   const qualityLabel = t(getQualityLabelKey((task.metadata.quality ?? '128k') as LX.QualitySetting) as never)
 

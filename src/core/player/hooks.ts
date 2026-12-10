@@ -25,8 +25,8 @@ const safe = (fn?: () => void) => {
   try { fn() } catch (error) { reportError('player-hook', error) }
 }
 
-export const callOnPlay = (): void => safe(hooks.onPlay)
-export const callOnPause = (): void => safe(hooks.onPause)
+export const callOnPlay = (): void => { safe(hooks.onPlay) }
+export const callOnPause = (): void => { safe(hooks.onPause) }
 export const callOnSeek = (positionMs: number): void => {
   if (hooks.onSeek) { try { hooks.onSeek(positionMs) } catch (error) { reportError('player-hook:seek', error) } }
 }

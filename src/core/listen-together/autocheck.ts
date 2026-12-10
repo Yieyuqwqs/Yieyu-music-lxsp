@@ -9,8 +9,7 @@
  *   - 没测到的 state 写 null，不写 'unavailable' 占位串
  *   - 带上曲目 id / source / 直链主机，异常才能归因到具体歌曲与链路
  */
-import { writeFile } from '@/utils/fs'
-import { externalStorageDirectoryPath } from '@/utils/fs'
+import { externalStorageDirectoryPath, writeFile } from '@/utils/fs'
 import TrackPlayer from 'react-native-track-player'
 import { log } from '@/utils/log'
 import { reportError } from '@/core/listen-together/errors'
@@ -23,7 +22,7 @@ let seq = 0
 let pending: ReturnType<typeof setTimeout> | null = null
 
 /** 可选的 TrackPlayer 能力（本项目的 RNTP 版本不保证都有，必须按可选调用处理） */
-type OptionalTrackPlayer = {
+interface OptionalTrackPlayer {
   getActiveTrack?: () => Promise<ActiveTrackLike | undefined>
   getPlaybackState?: () => Promise<{ state?: unknown } | undefined>
 }

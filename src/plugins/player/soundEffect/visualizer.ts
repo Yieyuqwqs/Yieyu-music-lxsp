@@ -30,7 +30,7 @@ export const getVisualizer = async(count: number): Promise<VisualizerFrame | nul
     const frame = await native.getVisualizer(count)
     const bands = frame?.bands
     if (!Array.isArray(bands) || bands.length == 0) return null
-    return { bands, active: frame.active !== false, rms: typeof frame.rms == 'number' ? frame.rms : 0 }
+    return { bands, active: frame.active, rms: typeof frame.rms == 'number' ? frame.rms : 0 }
   } catch {
     return null
   }

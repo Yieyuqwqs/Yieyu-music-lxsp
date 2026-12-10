@@ -32,7 +32,7 @@ class PanelBoundary extends Component<{ children: React.ReactNode }, { error: Er
           <Text size={13} color="#e5484d">{`一起听面板出错：${this.state.error.message}`}</Text>
           <Text size={12} style={styles.hint}>点下面按钮重试；播放不受影响。</Text>
           <View style={styles.btnRow}>
-            <Button onPress={() => this.setState({ error: null })}>重试面板</Button>
+            <Button onPress={() => { this.setState({ error: null }) }}>重试面板</Button>
           </View>
         </View>
       )
@@ -49,7 +49,7 @@ const PanelContent = memo(() => {
   const [status, setStatus] = useState<RoomStatus>(() => listenTogether.getStatus())
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => setServer(savedServer), [savedServer])
+  useEffect(() => { setServer(savedServer) }, [savedServer])
 
   useEffect(() => listenTogether.subscribe(setStatus), [])
 
@@ -57,8 +57,8 @@ const PanelContent = memo(() => {
   const [, setTick] = useState(0)
   useEffect(() => {
     if (!status.roomId) return
-    const timer = setInterval(() => setTick(t => t + 1), 1000)
-    return () => clearInterval(timer)
+    const timer = setInterval(() => { setTick(t => t + 1) }, 1000)
+    return () => { clearInterval(timer) }
   }, [status.roomId])
 
   const fmt = (ms: number) => {
@@ -69,8 +69,8 @@ const PanelContent = memo(() => {
   const run = useCallback((task: () => Promise<unknown>) => {
     setBusy(true)
     void task()
-      .catch((error: Error) => { /* 错误通过 status.lastError 呈现 */ })
-      .finally(() => setBusy(false))
+      .catch(() => { /* 错误通过 status.lastError 呈现 */ })
+      .finally(() => { setBusy(false) })
   }, [])
 
   const handleSaveServer = useCallback(() => {
@@ -94,7 +94,7 @@ const PanelContent = memo(() => {
     })
   }, [run, roomDraft, server])
 
-  const handleLeave = useCallback(() => { run(() => listenTogether.leave()) }, [run])
+  const handleLeave = useCallback(() => { run(async() => listenTogether.leave()) }, [run])
 
   const isController = status.role === 'CONTROLLER'
   const inRoom = !!status.roomId
@@ -102,8 +102,8 @@ const PanelContent = memo(() => {
   return (
     <SubTitle title="一起听">
       <View style={styles.group}>
-        <Text size={13}>{`通道：${status.transport === 'direct' ? '直连 UDP' : status.transport === 'relay' ? 'MQTT 中转' : '正在打洞…'}${status.connected ? '' : '（未连接）'}　房间：${status.roomId ?? '-'}　身份：${status.role ? (isController ? '控制端' : '成员') : '-'}`}</Text>
-        <Text size={12} color={theme['c-500']} style={styles.hint}>{`原生能力：${status.engine?.sync && status.engine?.direct ? 'C++ 直连 + C++ 同步' : status.engine?.sync ? '仅 C++ 同步' : status.engine?.direct ? '仅 C++ 直连' : '无（全走 JS）'}　身份：${isController ? '控制端' : '成员'}`}</Text>
+        <Text size={13}>{`通道：${status.transport === 'direct' ? '直连 UDP' : status.transport === 'relay' ? 'MQTT 中转' : '正在打洞…'}${status.connected ? '' : '（未连接）'} 房间：${status.roomId ?? '-'} 身份：${status.role ? (isController ? '控制端' : '成员') : '-'}`}</Text>
+        <Text size={12} color={theme['c-500']} style={styles.hint}>{`原生能力：${status.engine?.sync && status.engine?.direct ? 'C++ 直连 + C++ 同步' : status.engine?.sync ? '仅 C++ 同步' : status.engine?.direct ? '仅 C++ 直连' : '无（全走 JS）'} 身份：${isController ? '控制端' : '成员'}`}</Text>
         {status.lastEvent ? <Text size={12} color={theme['c-500']} style={styles.hint}>{status.lastEvent}</Text> : null}
         {status.lastError ? <Text size={12} color={theme['c-500']} style={styles.hint}>{status.lastError}</Text> : null}
       </View>
@@ -142,9 +142,9 @@ const PanelContent = memo(() => {
       {inRoom
         ? (
           <View style={styles.btnRow}>
-            <Button onPress={() => Clipboard.setString(status.roomId ?? '')}>复制房号</Button>
+            <Button onPress={() => { Clipboard.setString(status.roomId ?? '') }}>复制房号</Button>
           </View>
-        )
+          )
         : null}
 
       <View style={styles.btnRow}>
@@ -156,11 +156,11 @@ const PanelContent = memo(() => {
       {status.nowPlaying
         ? (
           <View style={styles.group}>
-            <Text size={13} color={theme['c-font-label']}>{`正在播放（房间）`}</Text>
+            <Text size={13} color={theme['c-font-label']}>{'正在播放（房间）'}</Text>
             <Text size={13}>{`${status.nowPlaying.isPlaying ? '▶ ' : '⏸ '}${status.nowPlaying.name} - ${status.nowPlaying.singer}`}</Text>
             <Text size={12} color={theme['c-500']} style={styles.hint}>{`${fmt(typeof listenTogether.playheadMs === 'function' ? listenTogether.playheadMs() : status.positionMs)} · 与房间同步`}</Text>
           </View>
-        )
+          )
         : null}
       {inRoom
         ? (
@@ -173,22 +173,22 @@ const PanelContent = memo(() => {
                   <Text
                     size={12}
                     color={index === status.currentIndex ? theme['c-font'] : theme['c-500']}
-                    onPress={() => listenTogether.playQueueIndex?.(index)}
+                    onPress={() => { listenTogether.playQueueIndex?.(index) }}
                     style={styles.queueText}
                   >
                     {`${index === status.currentIndex ? '▶ ' : ''}${index + 1}. ${track.name} - ${track.singer}`}
                   </Text>
-                  <Text size={12} color={theme['c-500']} onPress={() => listenTogether.removeFromQueue?.(track.stableKey)}>
-                    {`删除`}
+                  <Text size={12} color={theme['c-500']} onPress={() => { listenTogether.removeFromQueue?.(track.stableKey) }}>
+                    {'删除'}
                   </Text>
                 </View>
               ))}
             <View style={styles.btnRow}>
-              <Button onPress={() => listenTogether.addCurrentToQueue?.()}>把当前歌曲加入队列</Button>
+              <Button onPress={() => { listenTogether.addCurrentToQueue?.() }}>把当前歌曲加入队列</Button>
 
             </View>
           </View>
-        )
+          )
         : null}
       {inRoom
         ? (
@@ -196,7 +196,7 @@ const PanelContent = memo(() => {
             <Text size={13} color={theme['c-font-label']}>{`成员（${status.members.length}）`}</Text>
             {status.members.map(member => (
               <Text key={member.memberId} size={12} color={theme['c-500']} style={styles.member}>
-                {`${member.role === 'CONTROLLER' ? '房主' : '成员'}　${member.online ? '在线' : '离线'}　${member.memberId.slice(0, 8)}`}
+                {`${member.role === 'CONTROLLER' ? '房主' : '成员'} ${member.online ? '在线' : '离线'} ${member.memberId.slice(0, 8)}`}
               </Text>
             ))}
             <Text size={12} color={theme['c-500']} style={styles.hint}>
@@ -205,16 +205,16 @@ const PanelContent = memo(() => {
                 : '你只能申请，由房主同意前不会改变播放状态'}
             </Text>
           </View>
-        )
+          )
         : null}
 
       {inRoom && !isController
         ? (
           <View style={styles.btnRow}>
-            <Button onPress={() => listenTogether.requestPlay()}>申请播放</Button>
-            <Button onPress={() => listenTogether.requestPause()}>申请暂停</Button>
+            <Button onPress={() => { listenTogether.requestPlay() }}>申请播放</Button>
+            <Button onPress={() => { listenTogether.requestPause() }}>申请暂停</Button>
           </View>
-        )
+          )
         : null}
     </SubTitle>
   )

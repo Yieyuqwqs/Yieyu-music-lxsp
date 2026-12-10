@@ -26,7 +26,7 @@ export const hideModal = (componentId: string) => {
 }
 
 // <T,> 的逗号见 core/license.ts 同名说明（TS+JSX 解析歧义）
-const withDeadline = <T,>(promise: Promise<T>, ms: number): Promise<T> => new Promise((resolve, reject) => {
+const withDeadline = async <T,>(promise: Promise<T>, ms: number): Promise<T> => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { reject(new Error('检查更新超时')) }, ms)
   promise.then(
     value => { clearTimeout(timer); resolve(value) },
@@ -107,6 +107,7 @@ export const checkUpdate = async(silent = false) => {
     console.warn('[version] 检查更新失败：', (error as Error)?.message)
     if (!silent) toast('检查更新超时，请检查网络后重试', 'long')
   } finally {
+    // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
     checking = false
   }
 }
@@ -116,7 +117,7 @@ export const checkUpdate = async(silent = false) => {
  * @param targetVersion 强更场景由云端 guard.latestVersion 指定；普通更新用云端最新版本
  */
 export const downloadUpdate = (targetVersion?: string) => {
-  const version = targetVersion || versionState.versionInfo.newVersion?.version
+  const version = targetVersion ?? versionState.versionInfo.newVersion?.version
   if (!version) {
     toast('还没有拿到云端版本号，请点「重新检查」', 'long')
     return

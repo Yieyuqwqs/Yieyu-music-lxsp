@@ -28,7 +28,7 @@ export default memo(() => {
     const artistCount = new Map<string, number>()
     for (const item of history) {
       const singer = item.musicInfo.singer || '未知歌手'
-      artistCount.set(singer, (artistCount.get(singer) ?? 0) + 1)
+      artistCount.set(String(singer), (artistCount.get(String(singer)) ?? 0) + 1)
     }
     const topArtists = [...artistCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
     return { total, unique: ids.size, topArtists }

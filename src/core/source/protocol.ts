@@ -54,9 +54,9 @@ export const QUALITY_ALIASES: Readonly<Record<string, LX.Lxsp.Quality>> = {
   std: '128k',
   standard: '128k',
   low: '128k',
-  '320': '320k',
-  '192': '192k',
-  '128': '128k',
+  320: '320k',
+  192: '192k',
+  128: '128k',
   dolby: 'atmos',
   // 网关文档里的音质别名（/doc/ 的音质表）
   fl24: 'flac24bit',

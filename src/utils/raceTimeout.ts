@@ -10,7 +10,7 @@ export const raceTimeout = async <T,>(promise: Promise<T>, ms: number, fallback:
     return await Promise.race([
       promise,
       new Promise<T>((resolve) => {
-        timer = setTimeout(() => resolve(fallback), Math.max(0, ms))
+        timer = setTimeout(() => { resolve(fallback) }, Math.max(0, ms))
       }),
     ])
   } catch (error) {

@@ -24,7 +24,7 @@ export const mergePong = (sync: ClockSync, clientNow: number, deviceNow: number,
   const rttMs = Math.max(0, deviceNow - clientNow)
   const offsetMs = serverNow - (clientNow + rttMs / 2)
   const samples = sync.samples + 1
-  rttMs >= sync.bestRttMs ? { ...sync, samples } : { offsetMs, bestRttMs: rttMs, samples }
+  return rttMs >= sync.bestRttMs ? { ...sync, samples } : { offsetMs, bestRttMs: rttMs, samples }
 }
 
 /** 由本地时间推服务端时间 */
@@ -109,7 +109,7 @@ export const leadRemainingMs = (snapshot: PlaybackSnapshot, monoNow: number): nu
 }
 
 export const playheadFromSnapshot = (snapshot: PlaybackSnapshot, monoNow: number): number => {
-  snapshot.isPlaying
+  return snapshot.isPlaying
     ? Math.max(0, snapshot.positionMs + Math.max(0, (monoNow - snapshot.monoAtReceive) - (snapshot.anchorServerMs - snapshot.serverNow)))
     : snapshot.positionMs
 }

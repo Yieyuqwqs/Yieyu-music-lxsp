@@ -19,7 +19,7 @@ export default memo(() => {
   const handleExport = () => {
     fileSelectRef.current?.show({ title: t('setting_backup_encrypted_export_title'), isPersist: false, filter: ['json', 'txt'] }, (path: string) => {
       if (!path) return
-      void exportEncryptedBackup().then(content => {
+      void exportEncryptedBackup().then(async content => {
         const savePath = /\.\w+$/.test(path) ? path : `${path}.json`
         return writeFile(savePath, content).then(() => {
           toast(t('setting_backup_encrypted_export_success'))
@@ -33,7 +33,7 @@ export default memo(() => {
   const handleImport = () => {
     fileSelectRef.current?.show({ title: t('setting_backup_encrypted_export_title'), isPersist: false, filter: ['json', 'txt'] }, (path: string) => {
       if (!path) return
-      void readFile(path).then(content => importEncryptedBackup(content)).then(count => {
+      void readFile(path).then(async content => importEncryptedBackup(String(content))).then(count => {
         toast(t('setting_backup_encrypted_import_success', { num: count }))
       }).catch(() => {
         toast(t('setting_backup_encrypted_failed'))

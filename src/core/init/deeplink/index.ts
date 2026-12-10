@@ -38,7 +38,7 @@ const handleLinkAction = async(link: string) => {
       await handlePlayerAction(action as PlayerAction)
       break
     case 'search': {
-      const keyword = decodeURIComponent(params.q ?? params.keyword ?? '')
+      const keyword = decodeURIComponent(String(params.q ?? params.keyword ?? ''))
       if (keyword) {
         const { setNavActiveId } = await import('@/core/common')
         setNavActiveId('nav_search')

@@ -29,7 +29,7 @@ export default memo(() => {
   useEffect(() => subscribeBtState(setBt), [])
 
   const toggleAuto = useCallback(() => {
-    const next = !(autoMode === true)
+    const next = !autoMode
     updateSetting({ 'bt.autoMode': next })
     if (!next) resetBtAutoMode()
     toast(next ? '蓝牙自动优化已开启（连上耳机自动关升频 / 关 offload）' : '蓝牙自动优化已关闭', 'long')
@@ -65,12 +65,12 @@ export default memo(() => {
         </View>
         <TouchableOpacity onPress={toggleAuto} activeOpacity={0.7}>
           <Gradient
-            colors={autoMode === true ? ['#6EE7B7', '#3B82F6'] : ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.12)']}
+            colors={autoMode ? ['#6EE7B7', '#3B82F6'] : ['rgba(255,255,255,0.18)', 'rgba(255,255,255,0.12)']}
             direction="horizontal"
             steps={14}
             style={styles.switchWrap}
           >
-            <View style={[styles.switchKnob, autoMode === true ? styles.switchKnobOn : null]} />
+            <View style={[styles.switchKnob, autoMode ? styles.switchKnobOn : null]} />
           </Gradient>
         </TouchableOpacity>
       </View>

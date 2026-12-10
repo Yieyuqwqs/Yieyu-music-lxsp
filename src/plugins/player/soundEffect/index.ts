@@ -97,7 +97,7 @@ let lastHiRes = ''
 /** 极客功能一：Hi-Res 本地插值升频（原生 C++ 重采样到 192kHz） */
 export const applyHiRes = () => {
   if (!native?.setHiRes) return
-  const enable = settingState.setting['player.hires.enable'] === true
+  const enable = settingState.setting['player.hires.enable']
   const target = normalizeHiResTarget(settingState.setting['player.hires.target'])
   const serialized = `${enable ? 1 : 0}:${target}`
   if (serialized == lastHiRes) return
@@ -116,7 +116,7 @@ export const applySoundEffect = async() => {
   if (hapticNative.setHapticBass) {
     try {
       hapticNative.setHapticBass(
-        settingState.setting['player.hapticBass.enable'] === true,
+        settingState.setting['player.hapticBass.enable'],
         (settingState.setting['player.hapticBass.strength'] ?? 65) / 100,
       )
     } catch {}
@@ -134,6 +134,7 @@ export const applySoundEffect = async() => {
   try {
     await native.configure(config)
     if (current == generation) {
+      // eslint-disable-next-line require-atomic-updates -- 模块级单飞缓存，写之前已做去重
       readyOnce = true
       setStatus('ready')
     }

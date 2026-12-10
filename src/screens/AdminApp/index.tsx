@@ -25,7 +25,7 @@ const BLACKLIST_FILE = AUTHZ_BLACKLIST_FILE
 const TOKEN_STORE_KEY = 'yieyu.admin.token'
 const SESSION_STORE_KEY = 'yieyu.admin.session'
 
-const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> => new Promise((resolve, reject) => {
+const withTimeout = async <T,>(promise: Promise<T>, ms: number): Promise<T> => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { reject(new Error('网络超时')) }, ms)
   promise.then(
     (value) => { clearTimeout(timer); resolve(value) },
@@ -33,13 +33,13 @@ const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> => new Pro
   )
 })
 
-const ghFetch = async(token: string, path: string, init?: any) => withTimeout(fetch('https://api.github.com' + path, {
+const ghFetch = async(token: string, path: string, init?: RequestInit) => withTimeout(fetch('https://api.github.com' + path, {
   ...init,
   headers: {
     Authorization: 'token ' + token,
     Accept: 'application/vnd.github+json',
     'User-Agent': 'Yieyu-Admin',
-    ...(init && init.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
   },
 }), 12000)
 
@@ -118,8 +118,8 @@ const AdminApp = memo(() => {
     void (async() => {
       try {
         // 老版本把 Token 明文存在 AsyncStorage：升级后立刻抹掉，别留一份明文在原地
-        const legacy = await AsyncStorage.getItem(LEGACY_TOKEN_STORE_KEY).catch(() => null)
-        if (legacy) await AsyncStorage.removeItem(LEGACY_TOKEN_STORE_KEY).catch(() => {})
+        const legacy: string | null = await AsyncStorage.getItem(TOKEN_STORE_KEY).catch(() => null)
+        if (legacy) await AsyncStorage.removeItem(TOKEN_STORE_KEY).catch(() => {})
         const [session, savedToken] = await Promise.all([
           AsyncStorage.getItem(SESSION_STORE_KEY),
           getSecret(TOKEN_STORE_KEY),
@@ -266,11 +266,11 @@ const AdminApp = memo(() => {
         loadFile(WHITELIST_FILE, true).catch(() => null),
         loadFile(BLACKLIST_FILE, true).catch(() => null),
       ])
-      const whiteDevices = Array.isArray(white?.json?.devices) ? white!.json.devices as WhitelistEntry[] : []
+      const whiteDevices = Array.isArray(white?.json?.devices) ? white.json.devices as WhitelistEntry[] : []
       setDevices(whiteDevices.filter(item => item && typeof item.k === 'string'))
-      setBanned(Array.isArray(black?.json?.keys) ? black!.json.keys as string[] : [])
-      setBannedQQ(Array.isArray(black?.json?.qkeys) ? black!.json.qkeys as string[] : [])
-      setListTip(`白名单 ${whiteDevices.length} 台 · 封禁设备 ${Array.isArray(black?.json?.keys) ? black!.json.keys.length : 0} 条 · 封禁 QQ ${Array.isArray(black?.json?.qkeys) ? black!.json.qkeys.length : 0} 个`)
+      setBanned(Array.isArray(black?.json?.keys) ? black.json.keys as string[] : [])
+      setBannedQQ(Array.isArray(black?.json?.qkeys) ? black.json.qkeys as string[] : [])
+      setListTip(`白名单 ${whiteDevices.length} 台 · 封禁设备 ${Array.isArray(black?.json?.keys) ? black.json.keys.length : 0} 条 · 封禁 QQ ${Array.isArray(black?.json?.qkeys) ? black.json.qkeys.length : 0} 个`)
     } catch (err: any) {
       setListTip('拉取失败：' + String(err?.message ?? err))
     }
@@ -302,7 +302,7 @@ const AdminApp = memo(() => {
       const key = await entryKeyOf(device)
       const current = await loadFile(WHITELIST_FILE)
       const list: WhitelistEntry[] = Array.isArray(current?.json?.devices)
-        ? (current!.json.devices as WhitelistEntry[]).filter(item => item && item.k !== key)
+        ? (current.json.devices as WhitelistEntry[]).filter(item => item && item.k !== key)
         : []
       const exp = effectiveDays > 0 ? new Date(Date.now() + effectiveDays * 86400000).toISOString() : null
       const qqValue = normalizeCode(qqInput)
@@ -330,26 +330,6 @@ const AdminApp = memo(() => {
     }
   }, [entryKeyOf, effectiveDays, loadFile, qqInput, qqKeyOf, validateInput, writeFile])
 
-  const removeDevice = useCallback(async(code: string) => {
-    setBusy(true)
-    setTip('正在移除…')
-    try {
-      const key = await entryKeyOf(code)
-      const current = await loadFile(WHITELIST_FILE)
-      const list: WhitelistEntry[] = Array.isArray(current?.json?.devices)
-        ? (current!.json.devices as WhitelistEntry[]).filter(item => item && item.k !== key)
-        : []
-      await writeFile(WHITELIST_FILE, { version: 1, updatedAt: new Date().toISOString(), devices: list }, current?.sha ?? null,
-        `authz: 移除 ${code.slice(0, 9)}…`)
-      setDevices(list)
-      setTip(`已移除 ${code}`)
-    } catch (err: any) {
-      setTip('移除失败：' + String(err?.message ?? err))
-    } finally {
-      setBusy(false)
-    }
-  }, [entryKeyOf, loadFile, writeFile])
-
   /** 按 QQ 移除授权：白名单里所有 qk 匹配的条目一起删（一个 QQ 可能有多台设备） */
   const removeByQQ = useCallback(async() => {
     const qqValue = normalizeCode(qqInput)
@@ -363,7 +343,7 @@ const AdminApp = memo(() => {
       const qk = await qqKeyOf(qqValue)
       const current = await loadFile(WHITELIST_FILE)
       const list: WhitelistEntry[] = Array.isArray(current?.json?.devices)
-        ? (current!.json.devices as WhitelistEntry[]).filter(item => item && item.qk !== qk)
+        ? (current.json.devices as WhitelistEntry[]).filter(item => item && item.qk !== qk)
         : []
       await writeFile(WHITELIST_FILE, { version: 1, updatedAt: new Date().toISOString(), devices: list }, current?.sha ?? null,
         `authz: 移除 QQ ${maskQQ(qqValue)} 的授权`)
@@ -390,27 +370,6 @@ const AdminApp = memo(() => {
 
   // ---------------------------------------------------------------- 黑名单
 
-  const setBannedState = useCallback(async(device: string, ban: boolean) => {
-    setBusy(true)
-    setTip(ban ? '正在封禁…' : '正在解封…')
-    try {
-      const key = await entryKeyOf(device)
-      const current = await loadFile(BLACKLIST_FILE)
-      const keys: string[] = Array.isArray(current?.json?.keys) ? current!.json.keys as string[] : []
-      const next = ban
-        ? (keys.includes(key) ? keys : [...keys, key])
-        : keys.filter(item => item !== key)
-      await writeFile(BLACKLIST_FILE, { version: 1, updatedAt: new Date().toISOString(), keys: next }, current?.sha ?? null,
-        ban ? `authz: 封禁 ${device.slice(0, 9)}…` : `authz: 解封 ${device.slice(0, 9)}…`)
-      setBanned(next)
-      setTip(ban ? `已封禁 ${device}` : `已解封 ${device}`)
-    } catch (err: any) {
-      setTip('写入黑名单失败：' + String(err?.message ?? err))
-    } finally {
-      setBusy(false)
-    }
-  }, [entryKeyOf, loadFile, writeFile])
-
   /** 按 QQ 封禁：写 blacklist.qkeys；同时把这个 QQ 对应的设备条目也拉黑 */
   const banByQQ = useCallback(async(ban: boolean) => {
     const qqValue = normalizeCode(qqInput)
@@ -423,12 +382,12 @@ const AdminApp = memo(() => {
     try {
       const qk = await qqKeyOf(qqValue)
       const black = await loadFile(BLACKLIST_FILE)
-      const keys: string[] = Array.isArray(black?.json?.keys) ? black!.json.keys as string[] : []
-      const qkeys: string[] = Array.isArray(black?.json?.qkeys) ? black!.json.qkeys as string[] : []
+      const keys: string[] = Array.isArray(black?.json?.keys) ? black.json.keys as string[] : []
+      const qkeys: string[] = Array.isArray(black?.json?.qkeys) ? black.json.qkeys as string[] : []
       // 顺手把这个 QQ 名下的设备条目也封掉（老客户端只认 keys）
       const white = await loadFile(WHITELIST_FILE)
       const matchedKeys: string[] = Array.isArray(white?.json?.devices)
-        ? (white!.json.devices as WhitelistEntry[]).filter(item => item && item.qk === qk).map(item => item.k)
+        ? (white.json.devices as WhitelistEntry[]).filter(item => item && item.qk === qk).map(item => item.k)
         : []
       const nextQ = ban
         ? (qkeys.includes(qk) ? qkeys : [...qkeys, qk])
@@ -491,7 +450,7 @@ const AdminApp = memo(() => {
       const qk = await qqKeyOf(request.qq)
       const current = await loadFile(WHITELIST_FILE)
       const list: WhitelistEntry[] = Array.isArray(current?.json?.devices)
-        ? (current!.json.devices as WhitelistEntry[]).filter(item => item && item.k !== key)
+        ? (current.json.devices as WhitelistEntry[]).filter(item => item && item.k !== key)
         : []
       const entry: WhitelistEntry = {
         k: key,
@@ -522,7 +481,7 @@ const AdminApp = memo(() => {
     if (!request) return
     Alert.alert('拒绝并封禁', `确定封禁 QQ ${maskQQ(request.qq)}？换设备也无法使用。`, [
       { text: '取消', style: 'cancel' },
-      { text: '拒绝并封禁', style: 'destructive', onPress: () => { setQQInput(request.qq); void banByQQ(true).then(() => setRequest(null)) } },
+      { text: '拒绝并封禁', style: 'destructive', onPress: () => { setQQInput(request.qq); void banByQQ(true).then(() => { setRequest(null) }) } },
     ])
   }, [banByQQ, request])
 
@@ -533,30 +492,19 @@ const AdminApp = memo(() => {
     try {
       const current = await loadFile(WHITELIST_FILE)
       const list: WhitelistEntry[] = Array.isArray(current?.json?.devices)
-        ? (current!.json.devices as WhitelistEntry[]).map(item => item && item.k === entry.k ? { ...item, status: 'approved' as const, exp: item.exp ?? durationExp() } : item)
+        ? (current.json.devices as WhitelistEntry[]).map(item => item && item.k === entry.k ? { ...item, status: 'approved' as const, exp: item.exp ?? durationExp() } : item)
         : []
+      const label = entry.qq?.length ? entry.qq : entry.k.slice(0, 8)
       await writeFile(WHITELIST_FILE, { version: 1, updatedAt: new Date().toISOString(), devices: list }, current?.sha ?? null,
-        `authz: 审核通过 ${entry.qq || entry.k.slice(0, 8)}`)
+        `authz: 审核通过 ${label}`)
       setDevices(list)
-      setTip(`已通过 ${entry.qq || entry.k.slice(0, 8)}`)
+      setTip(`已通过 ${label}`)
     } catch (err: any) {
       setTip('通过失败：' + String(err?.message ?? err))
     } finally {
       setRequestBusy(false)
     }
   }, [durationExp, loadFile, writeFile])
-
-  const handleBan = useCallback(() => {
-    const device = validateInput()
-    if (!device) return
-    void setBannedState(device, true)
-  }, [setBannedState, validateInput])
-
-  const handleUnban = useCallback(() => {
-    const device = validateInput()
-    if (!device) return
-    void setBannedState(device, false)
-  }, [setBannedState, validateInput])
 
   // ---------------------------------------------------------------- 离线授权串
 
@@ -612,7 +560,7 @@ const AdminApp = memo(() => {
               style={styles.input}
             />
           </View>
-          <Pressable onPress={() => setShowPwd(v => !v)} style={({ pressed }) => [styles.eyeBtn, pressed && styles.pressed]}>
+          <Pressable onPress={() => { setShowPwd(v => !v) }} style={({ pressed }) => [styles.eyeBtn, pressed && styles.pressed]}>
             <Text style={styles.eyeText}>{showPwd ? '隐藏口令' : '显示口令'}</Text>
           </Pressable>
           {loginError ? <Text style={styles.error}>{loginError}</Text> : null}
@@ -702,7 +650,7 @@ const AdminApp = memo(() => {
                 style={styles.input}
               />
             </View>
-          )
+            )
           : null}
 
         <Pressable onPress={() => { void handleAuthorize() }} style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}>
@@ -731,7 +679,7 @@ const AdminApp = memo(() => {
                 用户在客户端授权页「换手机 / 没网」里粘贴一次，验证指纹后即绑定；同一串只能在本机设备码上生效。
               </Text>
             </View>
-          )
+            )
           : null}
 
         <View style={{ marginTop: 30, borderTopWidth: 1, borderTopColor: '#2b303b', paddingTop: 20 }}>
@@ -776,7 +724,7 @@ const AdminApp = memo(() => {
                   </Pressable>
                 </View>
               </View>
-            )
+              )
             : null}
         </View>
 
@@ -830,13 +778,13 @@ const AdminApp = memo(() => {
                         <Pressable onPress={() => { void approveEntry(item) }} style={({ pressed }) => [styles.banDelBtn, pressed && styles.pressed]}>
                           <Text style={styles.banDelText}>待审核 · 点通过</Text>
                         </Pressable>
-                      )
+                        )
                       : <Text style={styles.banExp}>{item.exp ? item.exp.slice(0, 10) : '永久'}</Text>}
                   </View>
                 ))}
                 {devices.length > 15 ? <Text style={styles.hint}>仅显示最新 15 台，共 {devices.length} 台</Text> : null}
               </View>
-            )}
+              )}
 
           <Text style={styles.label}>黑名单（设备 {banned.length} 条 · QQ {bannedQQ.length} 个）</Text>
           {banned.length === 0
@@ -847,7 +795,7 @@ const AdminApp = memo(() => {
                   <Text key={key} selectable style={styles.banHash}>{maskKey(key)}</Text>
                 ))}
               </View>
-            )}
+              )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -865,8 +813,12 @@ const styles = StyleSheet.create({
   brandSub: { fontSize: 12, color: '#8b93a1', marginTop: 6 },
   label: { color: '#c9d1d9', fontSize: 13, marginTop: 22, marginBottom: 8 },
   inputBox: {
-    backgroundColor: '#1c1f26', borderRadius: 10, paddingHorizontal: 12,
-    borderWidth: 1, borderColor: '#2b303b', marginTop: 8,
+    backgroundColor: '#1c1f26',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: '#2b303b',
+    marginTop: 8,
   },
   input: { color: '#fff', fontSize: 15, paddingVertical: 12 },
   hint: { color: '#6b7280', fontSize: 11, lineHeight: 17, marginTop: 8 },
@@ -875,8 +827,14 @@ const styles = StyleSheet.create({
   eyeText: { color: '#8b93a1', fontSize: 12 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap' },
   chip: {
-    paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, marginRight: 8, marginBottom: 8,
-    backgroundColor: '#1c1f26', borderWidth: 1, borderColor: '#2b303b',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 20,
+    marginRight: 8,
+    marginBottom: 8,
+    backgroundColor: '#1c1f26',
+    borderWidth: 1,
+    borderColor: '#2b303b',
   },
   chipActive: { backgroundColor: '#2f81f7', borderColor: '#2f81f7' },
   chipText: { color: '#9aa4b2', fontSize: 13 },
@@ -896,8 +854,12 @@ const styles = StyleSheet.create({
   cardBox: { backgroundColor: '#0d1117', borderRadius: 10, borderWidth: 1, borderColor: '#2b303b', padding: 14 },
   offlineText: { color: '#7ee787', fontSize: 11, lineHeight: 17, fontFamily: 'monospace' },
   dangerBox: {
-    marginTop: 20, padding: 12, borderRadius: 10,
-    backgroundColor: 'rgba(255,59,48,0.10)', borderWidth: 1, borderColor: '#ff3b30',
+    marginTop: 20,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,59,48,0.10)',
+    borderWidth: 1,
+    borderColor: '#ff3b30',
   },
   dangerTitle: { color: '#ff3b30', fontSize: 13, fontWeight: '800' },
   dangerText: { color: '#ff7b72', fontSize: 11, marginTop: 4, lineHeight: 17 },

@@ -21,7 +21,7 @@ export const checkAndInstallUpdate = async() => {
   toast(t('update_checking', '正在检查更新…'))
 
   // 1. 找最新 Release（内部已多镜像并发 + 8 秒硬超时，失败会抛错，不会挂住）
-  const release = await getLatestRelease()
+  const release = await getLatestRelease() as { version: string, asset: { name: string, url: string } }
 
   // 2. 本机已经不比它旧就不用下
   let localVersion = ''
@@ -48,5 +48,5 @@ export const checkAndInstallUpdate = async() => {
 /** 给「关于」页诊断用：返回将要下载的加速候选（不发起请求） */
 export const previewDownloadMirrors = async() => {
   const release = await getLatestRelease()
-  return ghDownloadCandidates(release.asset.url)
+  return ghDownloadCandidates(String(release.asset.url))
 }

@@ -56,7 +56,7 @@ const waitWithTimeout = async(promise: Promise<Settled>, ms: number): Promise<Se
   try {
     return await Promise.race([
       promise,
-      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), Math.max(0, ms)) }),
+      new Promise<null>((resolve) => { timer = setTimeout(() => { resolve(null) }, Math.max(0, ms)) }),
     ])
   } finally {
     if (timer) clearTimeout(timer)
@@ -82,12 +82,12 @@ export const detectEndpoint = async(options: DetectOptions): Promise<DetectResul
 
   // 两个任务都立刻挂上「永不 reject」的包装：早退时不会留下 unhandled rejection
   const lxspSettled: Promise<Settled> = manifestTask.then(
-    detection => ({ which: 'lxsp', detection } as Settled),
-    error => ({ which: 'lxspFailed', error } as Settled),
+    (detection): Settled => ({ which: 'lxsp', detection }),
+    (error): Settled => ({ which: 'lxspFailed', error }),
   )
   const profileSettled: Promise<Settled> = profileTask.then(
-    detection => ({ which: 'profile', detection } as Settled),
-    () => ({ which: 'profile', detection: null } as Settled),
+    (detection): Settled => ({ which: 'profile', detection }),
+    (): Settled => ({ which: 'profile', detection: null }),
   )
 
   const finish = (detection: Detection | null, error?: string): DetectResult => ({

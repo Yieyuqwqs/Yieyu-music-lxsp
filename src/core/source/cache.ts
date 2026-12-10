@@ -64,7 +64,7 @@ export class TtlCache<K, V> {
 export class Singleflight<K, V> {
   private readonly inflight = new Map<K, Promise<V>>()
 
-  run(key: K, task: () => Promise<V>): Promise<V> {
+  async run(key: K, task: () => Promise<V>): Promise<V> {
     const existing = this.inflight.get(key)
     if (existing) return existing
     const promise = task().finally(() => {

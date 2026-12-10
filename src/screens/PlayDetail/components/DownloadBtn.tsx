@@ -28,12 +28,12 @@ export default memo(() => {
 
   const isListItem = !!musicInfo && 'progress' in musicInfo
   const isOnlineMusic = !!musicInfo && !isListItem && 'source' in musicInfo && musicInfo.source != 'local'
-  const taskId = musicInfo && !isListItem ? getTaskId(musicInfo as LX.Music.MusicInfo) : ''
+  const taskId = musicInfo && !isListItem ? getTaskId(musicInfo) : ''
   const task = useDownloadTask(taskId)
 
   const handlePress = useCallback(() => {
     if (!isOnlineMusic) return
-    const target = musicInfo as LX.Music.MusicInfoOnline
+    const target = musicInfo
     switch (task?.status) {
       case 'completed':
         toast(t('download_status_completed'))

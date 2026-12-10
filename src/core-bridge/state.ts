@@ -70,13 +70,15 @@ export const initStateSync = () => {
       try { apply(snapshot) } catch { /* 单域失败不影响其它域 */ }
     }
   })
-  subscribe('core.state', (payload: any) => {
+  subscribe('core.state', (payload: unknown) => {
     if (!payload || typeof payload != 'object') return
-    const apply = registry.get(payload.d)
+    const data = payload as { d?: unknown, s?: unknown }
+    if (typeof data.d != 'string') return
+    const apply = registry.get(data.d)
     if (!apply) return
-    if (!payload.s || typeof payload.s != 'object') return
+    if (!data.s || typeof data.s != 'object') return
     try {
-      apply(payload.s)
+      apply(data.s as Snapshot)
     } catch { /* 单个域回灌失败不能影响别的域 */ }
   })
 }

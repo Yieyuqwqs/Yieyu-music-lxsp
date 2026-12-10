@@ -69,7 +69,7 @@ export default forwardRef<QueuePanelType, {}>((_props, ref) => {
                         <Icon name="close" size={12} color={theme['c-font-label']} />
                       </TouchableOpacity>
                     </View>
-                  ))
+                ))
                 : <Text size={12} color={theme['c-font-label']}>{t('queue_empty')}</Text>
             }
           </ScrollView>

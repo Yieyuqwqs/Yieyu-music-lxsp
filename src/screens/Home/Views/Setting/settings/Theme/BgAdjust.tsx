@@ -32,7 +32,11 @@ const Item = ({ labelKey, settingKey, min, max, step, value }: {
         minimumValue={min}
         maximumValue={max}
         step={step}
-        onSlidingComplete={(v) => { updateSetting({ [settingKey]: Math.round(v * 10) / 10 } as any) }}
+        onSlidingComplete={(v: number) => {
+          const patch: Partial<LX.AppSetting> = {}
+          patch[settingKey] = Math.round(v * 10) / 10
+          updateSetting(patch)
+        }}
       />
     </View>
   )
